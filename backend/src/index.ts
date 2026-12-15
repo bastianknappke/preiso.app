@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
@@ -538,6 +540,30 @@ async function enrichProductsWithOffers(
 const app = new Hono();
 
 app.use('*', cors());
+
+app.get('/', async (c) => {
+  try {
+    const htmlPath = path.resolve(process.cwd(), 'public', 'landing.html');
+    if (fs.existsSync(htmlPath)) {
+      return c.html(fs.readFileSync(htmlPath, 'utf8'));
+    }
+  } catch {
+    // Fall back to static CDN asset when serverless bundle omits public/
+  }
+  const host = c.req.header('x-forwarded-host') || c.req.header('host');
+  if (host) {
+    const proto = c.req.header('x-forwarded-proto') || 'https';
+    try {
+      const res = await fetch(`${proto}://${host}/landing`);
+      if (res.ok) {
+        return c.html(await res.text());
+      }
+    } catch {
+      // Fall through to redirect
+    }
+  }
+  return c.redirect('/landing', 302);
+});
 
 app.get('/health', async (c) => {
   let dbConnected = false;
