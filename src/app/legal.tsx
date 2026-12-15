@@ -66,17 +66,6 @@ export default function LegalScreen() {
               styles.card,
               { backgroundColor: theme.backgroundElement, borderColor: theme.border },
             ]}>
-            <View
-              style={[
-                styles.warningBox,
-                { backgroundColor: theme.backgroundSelected, borderColor: theme.primary },
-              ]}>
-              <Ionicons name="alert-circle-outline" size={18} color={theme.primary} />
-              <Text style={[styles.warningText, { color: theme.text }]}>
-                Hinweis vor Store-Release: Bitte noch eine erreichbare E-Mail-Adresse anstelle der [eckigen Klammern] ergänzen und ein schnelles Kontaktformular unter preiso.app bereithalten (§ 5 Abs. 1 Nr. 2 DDG).
-              </Text>
-            </View>
-
             <Text style={[styles.heading, { color: theme.text }]}>Impressum (§ 5 DDG)</Text>
             <Text style={[styles.paragraph, { color: theme.textSecondary }]}>
               Bastian Knappke (Einzelunternehmen / Kleinunternehmer gemäß § 19 UStG){'\n'}
@@ -88,8 +77,8 @@ export default function LegalScreen() {
               Kontakt (§ 5 Abs. 1 Nr. 2 DDG)
             </Text>
             <Text style={[styles.paragraph, { color: theme.textSecondary }]}>
-              E-Mail: [kontakt@preiso.app]{'\n'}
-              Kontaktformular / Web: https://preiso.app
+              E-Mail: kontakt@preiso.app{'\n'}
+              Kontaktformular / Web: https://www.preiso.app/kontakt
             </Text>
 
             <Text style={[styles.subheading, { color: theme.text }]}>
@@ -132,7 +121,7 @@ export default function LegalScreen() {
               1. Verantwortlicher (Art. 4 Nr. 7 DSGVO)
             </Text>
             <Text style={[styles.paragraph, { color: theme.textSecondary }]}>
-              Bastian Knappke, Kreuzbergring 43, 97453 Schonungen, Deutschland (https://preiso.app). Datenschutz-Anfragen jederzeit an: [datenschutz@preiso.app].
+              Bastian Knappke, Kreuzbergring 43, 97453 Schonungen, Deutschland (https://www.preiso.app). Datenschutz-Anfragen jederzeit an: kontakt@preiso.app.
             </Text>
 
             <Text style={[styles.subheading, { color: theme.text }]}>
@@ -257,7 +246,7 @@ export default function LegalScreen() {
               3. Community-Meldungen, Freistellung & Meldekanal (Art. 16 DSA)
             </Text>
             <Text style={[styles.paragraph, { color: theme.textSecondary }]}>
-              Bei Regalpreis- oder Kassenbon-Meldungen dürfen ausschließlich selbst festgestellte, wahrheitsgemäße Preise ohne rechtswidrige Inhalte oder fremde personenbezogene Daten übermittelt werden. Verletzt ein Nutzer hierbei schuldhaft Rechte Dritter, stellt er Preiso auf erstes Anfordern von entsprechenden Ansprüchen Dritter im gesetzlich zulässigen Umfang frei. Unrichtige Preise, abgelaufene Coupons oder mögliche Rechtsverstöße können jederzeit an [kontakt@preiso.app] oder über https://preiso.app gemeldet werden und werden unverzüglich geprüft und entfernt.
+              Bei Regalpreis- oder Kassenbon-Meldungen dürfen ausschließlich selbst festgestellte, wahrheitsgemäße Preise ohne rechtswidrige Inhalte oder fremde personenbezogene Daten übermittelt werden. Verletzt ein Nutzer hierbei schuldhaft Rechte Dritter, stellt er Preiso auf erstes Anfordern von entsprechenden Ansprüchen Dritter im gesetzlich zulässigen Umfang frei. Unrichtige Preise, abgelaufene Coupons oder mögliche Rechtsverstöße können jederzeit an kontakt@preiso.app oder über https://www.preiso.app/kontakt gemeldet werden und werden unverzüglich geprüft und entfernt.
             </Text>
 
             <Text style={[styles.subheading, { color: theme.text }]}>
