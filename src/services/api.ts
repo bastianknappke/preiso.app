@@ -102,17 +102,21 @@ export async function submitBackendPriceReport(params: {
     packageSize?: string;
     imageUrl?: string;
   };
-}): Promise<boolean> {
-  if (!API_BASE_URL) return false;
+}): Promise<{ ok: boolean; error?: string; offline?: boolean }> {
+  if (!API_BASE_URL) return { ok: false, offline: true };
   try {
     const res = await fetch(`${API_BASE_URL}/api/prices/report`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
     });
-    return res.ok;
+    if (!res.ok) {
+      const payload = (await res.json().catch(() => ({}))) as { error?: string };
+      return { ok: false, error: payload.error ?? 'Preismeldung abgelehnt.' };
+    }
+    return { ok: true };
   } catch {
-    return false;
+    return { ok: false, offline: true };
   }
 }
 
@@ -121,19 +125,24 @@ export async function scanReceiptWithBackend(params: {
   mimeType?: string;
   storeNameHint?: string;
   postalCode?: string;
-}): Promise<ScannedReceipt | null> {
-  if (!API_BASE_URL) return null;
+}): Promise<{ receipt?: ScannedReceipt; error?: string; offline?: boolean }> {
+  if (!API_BASE_URL) return { offline: true };
   try {
     const res = await fetch(`${API_BASE_URL}/api/receipts/scan`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
     });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { receipt?: ScannedReceipt };
-    return data.receipt ?? null;
+    const data = (await res.json().catch(() => ({}))) as {
+      receipt?: ScannedReceipt;
+      error?: string;
+    };
+    if (!res.ok) {
+      return { error: data.error ?? 'Beleg wurde von der Prüfung abgelehnt.' };
+    }
+    return { receipt: data.receipt };
   } catch {
-    return null;
+    return { offline: true };
   }
 }
 

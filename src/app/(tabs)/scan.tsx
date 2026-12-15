@@ -108,13 +108,21 @@ export default function ScanScreen() {
       imageBase64 = res.assets[0]?.base64 ?? undefined;
     }
 
-    const receipt = await ingestReceiptPhoto({
-      storeName: receiptStore.trim() || 'EDEKA',
-      branchLabel: `PLZ ${postalCode} · Kassenbon-OCR`,
-      imageUri,
-      imageBase64,
-    });
-    setLastReceipt(receipt);
+    try {
+      const receipt = await ingestReceiptPhoto({
+        storeName: receiptStore.trim() || 'EDEKA',
+        branchLabel: `PLZ ${postalCode} · Kassenbon-OCR`,
+        imageUri,
+        imageBase64,
+      });
+      setLastReceipt(receipt);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Bitte nur einen gültigen, gut lesbaren Kassenbon ohne sensible Personendaten hochladen.';
+      Alert.alert('Beleg nicht übernommen', message);
+    }
   };
 
   return (

@@ -43,17 +43,24 @@ export default function ProductDetailScreen() {
   const offers = filterOffersByScope(product.offers, scope, radiusKm);
   const bestTotal = offers[0] ? getOfferTotalPrice(offers[0]) : null;
 
-  const handleSubmitPriceReport = () => {
+  const handleSubmitPriceReport = async () => {
     const parsed = Number(reportPrice.replace(',', '.'));
     if (!Number.isFinite(parsed) || parsed <= 0 || !reportStore.trim()) {
       Alert.alert('Ungültige Eingabe', 'Bitte Marktname und gültigen Preis (z. B. 12,49) eingeben.');
       return;
     }
-    reportCommunityPrice({
+    const result = await reportCommunityPrice({
       productId: product.id,
       storeName: reportStore.trim(),
       price: parsed,
     });
+    if (!result.ok) {
+      Alert.alert(
+        'Meldung abgelehnt',
+        result.error ?? 'Dieser Preis oder Marktname konnte nicht übernommen werden.'
+      );
+      return;
+    }
     setReportPrice('');
     Alert.alert(
       'Danke für deinen Hinweis!',

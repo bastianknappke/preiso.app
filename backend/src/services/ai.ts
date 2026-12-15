@@ -7,6 +7,9 @@ export interface ParsedReceiptLine {
 }
 
 export interface ParsedReceiptPayload {
+  isValidReceipt: boolean;
+  rejectionReason?: string;
+  containsSensitivePersonalData?: boolean;
   storeName: string;
   postalCode?: string;
   dateLabel?: string;
@@ -99,10 +102,18 @@ export async function parseReceiptImage(
     throw new Error('Kein KI-API-Key (GEMINI_API_KEY oder OPENAI_API_KEY) konfiguriert.');
   }
 
-  const instruction = `Du liest deutsche Supermarkt-Kassenbons aus.
+  const instruction = `Du prüfst und liest deutsche Einzelhandels-Kassenbons (Supermarkt, Drogerie, Baumarkt, Elektronik) aus.
+SICHERHEITS- UND QUALITÄTSREGELN (SEHR WICHTIG):
+1. Setze "isValidReceipt": false und gib eine kurze deutsche "rejectionReason" zurück, wenn das Bild KEIN echter, lesbarer Kassenbon ist (z.B. Selfie, Landschaft, Meme, Screenshot einer App, handschriftlicher Zettel, Banküberweisung, komplett unscharf oder unzulässige Inhalte).
+2. Setze "containsSensitivePersonalData": true, wenn prominent eine Bankkarte, Kreditkartennummer, Ausweis, IBAN oder ein privater vollständiger Name/Adresse abgebildet ist.
+3. Erfinde NIEMALS Artikel. Ignoriere Summen, MwSt., Pfand/Leergut, Rabattzeilen, Payback, Zahlungsarten (EC/Bar) und Kassen-Metadaten als Artikel.
+
 Gib ausschließlich valides JSON mit folgender Struktur zurück:
 {
-  "storeName": "Name des Marktes z.B. REWE, EDEKA, Lidl, Aldi, Kaufland, dm",
+  "isValidReceipt": true,
+  "rejectionReason": null,
+  "containsSensitivePersonalData": false,
+  "storeName": "Name des Marktes z.B. REWE, EDEKA, Lidl, Aldi, Kaufland, dm, OBI",
   "postalCode": "5-stellige PLZ falls sichtbar oder null",
   "dateLabel": "Datum/Uhrzeit als String falls sichtbar",
   "totalPaid": 12.34,
@@ -110,7 +121,7 @@ Gib ausschließlich valides JSON mit folgender Struktur zurück:
     { "rawText": "Exakter Artikeltext vom Bon", "quantity": 1, "paidPrice": 1.99 }
   ]
 }
-Ignoriere Pfand-Summen oder Zahlarten-Zeilen als Artikel. paidPrice ist der Gesamtpreis der Zeile als Zahl.`;
+paidPrice ist der Gesamtpreis der Artikelzeile als Zahl zwischen 0.10 und 2500.00.`;
 
   let rawJsonText = '';
 
@@ -179,20 +190,36 @@ Ignoriere Pfand-Summen oder Zahlarten-Zeilen als Artikel. paidPrice ist der Gesa
   }
 
   const parsed = JSON.parse(rawJsonText) as Partial<ParsedReceiptPayload>;
+  const items = Array.isArray(parsed.items)
+    ? parsed.items
+        .filter((item) => {
+          const price = Number(item?.paidPrice);
+          return (
+            item &&
+            typeof item.rawText === 'string' &&
+            item.rawText.trim().length >= 3 &&
+            Number.isFinite(price) &&
+            price >= 0.1 &&
+            price <= 2500
+          );
+        })
+        .slice(0, 80)
+        .map((item) => ({
+          rawText: String(item.rawText).trim().slice(0, 140),
+          quantity: Math.min(50, Math.max(1, Math.round(Number(item.quantity ?? 1)))),
+          paidPrice: Number(Number(item.paidPrice).toFixed(2)),
+        }))
+    : [];
+
   return {
-    storeName: parsed.storeName?.trim() || 'Supermarkt',
+    isValidReceipt: parsed.isValidReceipt !== false && items.length > 0,
+    rejectionReason: parsed.rejectionReason?.trim() || undefined,
+    containsSensitivePersonalData: Boolean(parsed.containsSensitivePersonalData),
+    storeName: parsed.storeName?.trim().slice(0, 80) || 'Supermarkt',
     postalCode: parsed.postalCode?.trim() || undefined,
-    dateLabel: parsed.dateLabel?.trim() || undefined,
-    totalPaid: Number(parsed.totalPaid ?? 0),
-    items: Array.isArray(parsed.items)
-      ? parsed.items
-          .filter((item) => item && typeof item.rawText === 'string' && Number.isFinite(Number(item.paidPrice)))
-          .map((item) => ({
-            rawText: String(item.rawText).trim(),
-            quantity: Math.max(1, Number(item.quantity ?? 1)),
-            paidPrice: Number(Number(item.paidPrice).toFixed(2)),
-          }))
-      : [],
+    dateLabel: parsed.dateLabel?.trim().slice(0, 40) || undefined,
+    totalPaid: Number(Number(parsed.totalPaid ?? 0).toFixed(2)),
+    items,
   };
 }
 

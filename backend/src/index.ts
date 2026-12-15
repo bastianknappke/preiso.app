@@ -18,6 +18,13 @@ import {
   resolveGermanPostalCode,
   type ResolvedPostalLocation,
 } from './services/location.js';
+import {
+  checkPricePlausibilityAgainstMedian,
+  hasSuspiciousOrJunkText,
+  isReceiptNonProductLine,
+  moderateContactMessageWithAi,
+  moderatePriceReportWithAi,
+} from './services/moderation.js';
 import { searchProductsByVector } from './services/vector-search.js';
 
 interface RawProductRow {
@@ -838,23 +845,84 @@ app.post('/api/prices/report', async (c) => {
     !body.productId ||
     !body.storeName ||
     body.storeName.trim().length < 2 ||
+    body.storeName.trim().length > 80 ||
     !Number.isFinite(body.price) ||
-    body.price < 0.05 ||
-    body.price > 9999
+    body.price < 0.1 ||
+    body.price > 2500
   ) {
-    return c.json({ error: 'Ungültige Preismeldung (Preis muss zwischen 0,05 € und 9.999 € liegen).' }, 400);
+    return c.json(
+      { error: 'Ungültige Preismeldung (Marktname und Preis zwischen 0,10 € und 2.500 € erforderlich).' },
+      400
+    );
+  }
+
+  const cleanStoreName = body.storeName.trim();
+  const storeTextIssue = hasSuspiciousOrJunkText(cleanStoreName);
+  if (storeTextIssue) {
+    return c.json({ error: `Ungültiger Marktname: ${storeTextIssue}` }, 422);
+  }
+
+  if (body.product?.name) {
+    const prodTextIssue = hasSuspiciousOrJunkText(body.product.name);
+    if (prodTextIssue) {
+      return c.json({ error: `Ungültiger Produktname: ${prodTextIssue}` }, 422);
+    }
   }
 
   const pool = getPool();
   let resolvedProductId = body.productId;
+  let resolvedProductName = body.product?.name?.trim() || 'Produkt';
+  let resolvedPackageSize = body.product?.packageSize?.trim();
+
+  if (body.product?.ean && body.product?.name) {
+    const existingByEan = await pool.query(
+      'SELECT id, name, package_size FROM products WHERE ean = $1 LIMIT 1',
+      [body.product.ean]
+    );
+    if (existingByEan.rows[0]) {
+      resolvedProductId = existingByEan.rows[0].id as string;
+      resolvedProductName = String(existingByEan.rows[0].name);
+      resolvedPackageSize = String(existingByEan.rows[0].package_size ?? '');
+    }
+  } else {
+    const existingById = await pool.query(
+      'SELECT id, name, package_size FROM products WHERE id = $1 LIMIT 1',
+      [resolvedProductId]
+    );
+    if (existingById.rows[0]) {
+      resolvedProductName = String(existingById.rows[0].name);
+      resolvedPackageSize = String(existingById.rows[0].package_size ?? '');
+    }
+  }
+
+  const normalizedPrice = Number(body.price.toFixed(2));
+  const medianIssue = await checkPricePlausibilityAgainstMedian(
+    pool,
+    resolvedProductId,
+    normalizedPrice
+  );
+  if (medianIssue) {
+    return c.json({ error: medianIssue }, 422);
+  }
+
+  const aiModeration = await moderatePriceReportWithAi({
+    storeName: cleanStoreName,
+    productName: resolvedProductName,
+    packageSize: resolvedPackageSize,
+    price: normalizedPrice,
+  });
+  if (!aiModeration.allowed) {
+    return c.json(
+      { error: aiModeration.reason ?? 'Preismeldung wurde von der Qualitätsprüfung abgelehnt.' },
+      422
+    );
+  }
 
   if (body.product?.ean && body.product?.name) {
     const existingByEan = await pool.query('SELECT id FROM products WHERE ean = $1 LIMIT 1', [
       body.product.ean,
     ]);
-    if (existingByEan.rows[0]) {
-      resolvedProductId = existingByEan.rows[0].id as string;
-    } else {
+    if (!existingByEan.rows[0]) {
       await pool.query(
         `INSERT INTO products (id, ean, name, brand, category, package_size, image_url, source)
          VALUES ($1, $2, $3, $4, $5, $6, $7, 'community')
@@ -862,10 +930,10 @@ app.post('/api/prices/report', async (c) => {
         [
           resolvedProductId,
           body.product.ean,
-          body.product.name,
-          body.product.brand ?? 'Unbekannt',
+          body.product.name.trim().slice(0, 180),
+          body.product.brand?.trim().slice(0, 80) ?? 'Unbekannt',
           body.product.category ?? 'Lebensmittel',
-          body.product.packageSize ?? 'Standardpackung',
+          body.product.packageSize?.trim().slice(0, 60) ?? 'Standardpackung',
           body.product.imageUrl ?? null,
         ]
       );
@@ -943,14 +1011,51 @@ app.post('/api/receipts/scan', async (c) => {
     postalCode?: string;
   };
 
-  if (!body.imageBase64) {
-    return c.json({ error: 'imageBase64 fehlt.' }, 400);
+  const allowedMimes = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic']);
+  const mimeType = (body.mimeType ?? 'image/jpeg').toLowerCase().trim();
+  if (!body.imageBase64 || body.imageBase64.length > 10_000_000) {
+    return c.json({ error: 'Bild fehlt oder ist zu groß (maximal ca. 7 MB erlaubt).' }, 400);
+  }
+  if (!allowedMimes.has(mimeType)) {
+    return c.json({ error: 'Nur Bildformate (JPEG, PNG, WEBP, HEIC) werden unterstützt.' }, 400);
   }
 
-  const parsed = await parseReceiptImage(body.imageBase64, body.mimeType ?? 'image/jpeg');
+  const parsed = await parseReceiptImage(body.imageBase64, mimeType);
+  if (parsed.containsSensitivePersonalData) {
+    return c.json(
+      {
+        error:
+          'Bitte keine Fotos mit Bankkarten, IBANs, Ausweisen oder sensiblen Personendaten hochladen.',
+      },
+      422
+    );
+  }
+  if (!parsed.isValidReceipt || parsed.items.length === 0) {
+    return c.json(
+      {
+        error:
+          parsed.rejectionReason ??
+          'Es konnte kein gültiger, lesbarer Kassenbon erkannt werden. Bitte nur echte Kassenbons fotografieren.',
+      },
+      422
+    );
+  }
+
+  const cleanItems = parsed.items.filter((line) => !isReceiptNonProductLine(line.rawText));
+  if (cleanItems.length === 0) {
+    return c.json(
+      {
+        error:
+          'Auf dem Beleg wurden keine verwertbaren Produktzeilen erkannt (Summen, Pfand und Zahlungszeilen werden ausgefiltert).',
+      },
+      422
+    );
+  }
+
   const pool = getPool();
 
-  const storeName = parsed.storeName || body.storeNameHint || 'Supermarkt';
+  const rawStoreName = parsed.storeName || body.storeNameHint || 'Supermarkt';
+  const storeName = hasSuspiciousOrJunkText(rawStoreName) === null ? rawStoreName : 'Supermarkt';
   const rawPostalCode = parsed.postalCode || body.postalCode || '10115';
   const resolvedReceiptLoc = await resolveGermanPostalCode(pool, rawPostalCode);
   const postalCode = resolvedReceiptLoc?.postalCode ?? rawPostalCode;
@@ -991,8 +1096,9 @@ app.post('/api/receipts/scan', async (c) => {
   }> = [];
 
   let potentialSavings = 0;
+  let storedOfferCount = 0;
 
-  for (const line of parsed.items) {
+  for (const line of cleanItems) {
     let matchedProductId: string | undefined;
     let matchedName = line.rawText;
     let confidence = 0;
@@ -1024,9 +1130,13 @@ app.post('/api/receipts/scan', async (c) => {
       }
     }
 
-    // 3. Kassenbon-KI Batch-Wachstum: Unbekannte Zeilen als neues Produkt in Neon anlegen,
-    // damit jeder gescannte Kassenbon 20–40 echte Lokalpreise einspeist
-    if (!matchedProductId && line.rawText.trim().length >= 2) {
+    // 3. Kassenbon-KI Batch-Wachstum: Unbekannte Zeilen nur als neues Produkt anlegen,
+    // wenn der Artikelname sauber und plausibel ist
+    if (
+      !matchedProductId &&
+      !isReceiptNonProductLine(line.rawText) &&
+      hasSuspiciousOrJunkText(line.rawText) === null
+    ) {
       const slugEan = `bon-${line.rawText
         .toLowerCase()
         .replace(/[^a-z0-9]/g, '')
@@ -1048,6 +1158,12 @@ app.post('/api/receipts/scan', async (c) => {
     let bestKnownStore: string | undefined;
 
     if (matchedProductId) {
+      const unitPrice = Number((line.paidPrice / line.quantity).toFixed(2));
+      const priceIssue = await checkPricePlausibilityAgainstMedian(pool, matchedProductId, unitPrice);
+      if (priceIssue) {
+        continue;
+      }
+
       const bestRes = await pool.query(
         `SELECT (po.price + po.shipping_cost) AS total, s.chain
          FROM price_offers po
@@ -1063,7 +1179,6 @@ app.post('/api/receipts/scan', async (c) => {
         potentialSavings += Math.max(0, line.paidPrice - bestKnownPrice);
       }
 
-      const unitPrice = Number((line.paidPrice / line.quantity).toFixed(2));
       await pool.query(
         `INSERT INTO price_offers (id, product_id, store_id, price, shipping_cost, unit_price_label, source)
          VALUES ($1, $2, $3, $4, 0, 'Kassenbon-KI', 'community_bon')`,
@@ -1074,6 +1189,7 @@ app.post('/api/receipts/scan', async (c) => {
           unitPrice,
         ]
       );
+      storedOfferCount += 1;
     }
 
     matchedLines.push({
@@ -1101,6 +1217,16 @@ app.post('/api/receipts/scan', async (c) => {
     );
   }
 
+  if (matchedLines.length === 0 || storedOfferCount === 0) {
+    return c.json(
+      {
+        error:
+          'Keine plausiblen Artikelpreise vom Beleg übernommen. Bitte nur deutliche Kassenbons ohne Ausreißer hochladen.',
+      },
+      422
+    );
+  }
+
   await pool.query(
     `INSERT INTO receipts (id, store_id, store_name, postal_code, total_paid, potential_savings, raw_ai_json)
      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
@@ -1111,7 +1237,12 @@ app.post('/api/receipts/scan', async (c) => {
       postalCode,
       parsed.totalPaid,
       Number(potentialSavings.toFixed(2)),
-      JSON.stringify(parsed),
+      JSON.stringify({
+        storeName,
+        postalCode,
+        totalPaid: parsed.totalPaid,
+        itemCount: matchedLines.length,
+      }),
     ]
   );
 
@@ -1170,7 +1301,19 @@ app.get('/api/feeds/status', async (c) => {
   });
 });
 
+function hasValidAdminSecret(c: { req: { header: (name: string) => string | undefined } }): boolean {
+  const expected = process.env.ADMIN_API_SECRET?.trim();
+  if (!expected) return false;
+  const authHeader = c.req.header('authorization') ?? '';
+  const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+  const headerSecret = c.req.header('x-admin-secret')?.trim() ?? '';
+  return bearer === expected || headerSecret === expected;
+}
+
 app.post('/api/feeds/import-affiliate', async (c) => {
+  if (!hasValidAdminSecret(c)) {
+    return c.json({ error: 'Nicht autorisiert.' }, 403);
+  }
   if (!hasDatabase()) {
     return c.json({ error: 'DATABASE_URL ist nicht konfiguriert.' }, 503);
   }
@@ -1190,6 +1333,9 @@ app.post('/api/feeds/import-affiliate', async (c) => {
 });
 
 app.post('/api/feeds/import-prospekt', async (c) => {
+  if (!hasValidAdminSecret(c)) {
+    return c.json({ error: 'Nicht autorisiert.' }, 403);
+  }
   if (!hasDatabase()) {
     return c.json({ error: 'DATABASE_URL ist nicht konfiguriert.' }, 503);
   }
@@ -1218,6 +1364,21 @@ app.post('/api/contact', async (c) => {
   const message = (body.message ?? '').trim().slice(0, 4000);
   if (!name || !email.includes('@') || message.length < 3) {
     return c.json({ error: 'Bitte gültige Kontaktangaben senden.' }, 400);
+  }
+  const nameIssue = hasSuspiciousOrJunkText(name);
+  if (nameIssue) {
+    return c.json({ error: `Ungültiger Name: ${nameIssue}` }, 422);
+  }
+  const msgIssue = hasSuspiciousOrJunkText(message);
+  if (msgIssue) {
+    return c.json({ error: `Nachricht abgelehnt: ${msgIssue}` }, 422);
+  }
+  const aiCheck = await moderateContactMessageWithAi({ name, topic, message });
+  if (!aiCheck.allowed) {
+    return c.json(
+      { error: aiCheck.reason ?? 'Nachricht wurde als Spam eingestuft.' },
+      422
+    );
   }
 
   const pool = getPool();

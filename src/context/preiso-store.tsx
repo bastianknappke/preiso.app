@@ -81,7 +81,7 @@ interface PreisoContextValue {
     storeName: string;
     price: number;
     distanceKm?: number;
-  }) => void;
+  }) => Promise<{ ok: boolean; error?: string }>;
   ingestReceiptPhoto: (params: {
     storeName: string;
     branchLabel: string;
@@ -696,7 +696,7 @@ export function PreisoProvider({ children }: { children: React.ReactNode }) {
     [mergeProducts, postalCode, radiusKm, targetStore]
   );
 
-  const reportCommunityPrice = ({
+  const reportCommunityPrice = async ({
     productId,
     storeName,
     price,
@@ -706,8 +706,30 @@ export function PreisoProvider({ children }: { children: React.ReactNode }) {
     storeName: string;
     price: number;
     distanceKm?: number;
-  }) => {
+  }): Promise<{ ok: boolean; error?: string }> => {
     const normalizedPrice = Number(price.toFixed(2));
+    const reportedProduct = products.find((p) => p.id === productId);
+    const backendRes = await submitBackendPriceReport({
+      productId,
+      storeName,
+      postalCode,
+      price: normalizedPrice,
+      product: reportedProduct
+        ? {
+            ean: reportedProduct.ean,
+            name: reportedProduct.name,
+            brand: reportedProduct.brand,
+            category: reportedProduct.category,
+            packageSize: reportedProduct.packageSize,
+            imageUrl: reportedProduct.imageUrl,
+          }
+        : undefined,
+    });
+
+    if (!backendRes.ok && !backendRes.offline) {
+      return { ok: false, error: backendRes.error ?? 'Preismeldung abgelehnt.' };
+    }
+
     const newOffer: PriceOffer = {
       id: `community-${Date.now()}`,
       storeName,
@@ -754,23 +776,7 @@ export function PreisoProvider({ children }: { children: React.ReactNode }) {
       })
     );
 
-    const reportedProduct = products.find((p) => p.id === productId);
-    void submitBackendPriceReport({
-      productId,
-      storeName,
-      postalCode,
-      price: normalizedPrice,
-      product: reportedProduct
-        ? {
-            ean: reportedProduct.ean,
-            name: reportedProduct.name,
-            brand: reportedProduct.brand,
-            category: reportedProduct.category,
-            packageSize: reportedProduct.packageSize,
-            imageUrl: reportedProduct.imageUrl,
-          }
-        : undefined,
-    });
+    return { ok: true };
   };
 
   const ingestReceiptPhoto = async ({
@@ -787,15 +793,21 @@ export function PreisoProvider({ children }: { children: React.ReactNode }) {
     detectedItems?: Array<{ productId: string; paidPrice: number }>;
   }): Promise<ScannedReceipt> => {
     if (imageBase64) {
-      const backendReceipt = await scanReceiptWithBackend({
+      const backendResult = await scanReceiptWithBackend({
         imageBase64,
         storeNameHint: storeName,
         postalCode,
       });
-      if (backendReceipt) {
-        const enriched: ScannedReceipt = { ...backendReceipt, imageUri };
+      if (backendResult.error) {
+        throw new Error(backendResult.error);
+      }
+      if (backendResult.receipt) {
+        const enriched: ScannedReceipt = { ...backendResult.receipt, imageUri };
         setReceipts((prev) => [enriched, ...prev]);
         return enriched;
+      }
+      if (!backendResult.offline) {
+        throw new Error('Kassenbon konnte nicht ausgewertet werden.');
       }
     }
 
@@ -831,7 +843,7 @@ export function PreisoProvider({ children }: { children: React.ReactNode }) {
         bestKnownStore: bestOffer?.storeName,
       });
 
-      reportCommunityPrice({
+      void reportCommunityPrice({
         productId: product.id,
         storeName,
         price: line.paidPrice,
