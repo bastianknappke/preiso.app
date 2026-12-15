@@ -1,7 +1,8 @@
 {
   "expo": {
     "name": "Preiso",
-    "slug": "Preiso",
+    "slug": "preisoapp",
+    "owner": "digital-hirsch-belk-dienstelsitungen",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -60,6 +61,11 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "478eb2cb-a27d-4ca5-bda3-83ca416a04b0"
+      }
     }
   }
 }
