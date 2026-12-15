@@ -3,7 +3,7 @@
     "name": "Preiso",
     "slug": "preisoapp",
     "owner": "digital-hirsch-belk-dienstelsitungen",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "preiso",
@@ -55,6 +55,73 @@
           "backgroundColor": "#0B1220",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
+        }
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-9359495769765290~3352323469",
+          "iosAppId": "ca-app-pub-9359495769765290~8342448770",
+          "delayAppMeasurementInit": true,
+          "optimizeInitialization": true,
+          "optimizeAdLoading": true,
+          "userTrackingUsageDescription": "Preiso nutzt diese Kennung, um für dich relevante Werbung anzuzeigen und den Preisvergleich dauerhaft kostenlos anzubieten.",
+          "skAdNetworkItems": [
+            "cstr6suwn9.skadnetwork",
+            "4fzdc2evy5.skadnetwork",
+            "2fnua5tdw4.skadnetwork",
+            "ydx93a7ass.skadnetwork",
+            "5a6flpkh64.skadnetwork",
+            "p78axxw29g.skadnetwork",
+            "v72qffv3uu.skadnetwork",
+            "ludvb6z3bs.skadnetwork",
+            "cp8zw446qg.skadnetwork",
+            "3sh42y64q3.skadnetwork",
+            "c6k4g5qg8m.skadnetwork",
+            "s3978k73sw.skadnetwork",
+            "su67r6k2v3.skadnetwork",
+            "w9q455wk68.skadnetwork",
+            "wg4vff78wm.skadnetwork",
+            "3rd42ekr43.skadnetwork",
+            "22skm2rnq8.skadnetwork",
+            "yclnxrl5pm.skadnetwork",
+            "t38b2kh725.skadnetwork",
+            "7ug5zh24hu.skadnetwork",
+            "9rd848q2bz.skadnetwork",
+            "n6fk4nfna4.skadnetwork",
+            "kbd757ywx3.skadnetwork",
+            "9t245vhmpl.skadnetwork",
+            "4468km3lut.skadnetwork",
+            "hs6bdukanm.skadnetwork",
+            "prcb7njmu6.skadnetwork",
+            "m5m8w7rrn4.skadnetwork",
+            "lkwxzw4wvb.skadnetwork",
+            "v4nxwhlyqp.skadnetwork",
+            "23zd986j2u.skadnetwork",
+            "qqp299437r.skadnetwork",
+            "294l99pt4k.skadnetwork",
+            "737z793b9f.skadnetwork",
+            "n38lu8286q.skadnetwork",
+            "47vhws6wlr.skadnetwork",
+            "2t7km5xq92.skadnetwork",
+            "5232jbuhft.skadnetwork",
+            "5lm9lu6jb7.skadnetwork"
+          ]
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "extraProguardRules": "-keep class com.google.android.gms.internal.consent_sdk.** { *; }\n-keep class com.google.android.gms.** { *; }"
+          }
+        }
+      ],
+      [
+        "expo-tracking-transparency",
+        {
+          "userTrackingPermission": "Preiso nutzt diese Kennung, um für dich relevante Werbung anzuzeigen und den Preisvergleich dauerhaft kostenlos anzubieten."
         }
       ]
     ],

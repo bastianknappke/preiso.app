@@ -1,10 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePreiso } from '@/context/preiso-store';
 import { useTheme } from '@/hooks/use-theme';
+import {
+  getAdConsentState,
+  openAdPrivacyOptions,
+  subscribeAdConsentState,
+} from '@/services/admob';
 
 type LegalTab = 'impressum' | 'datenschutz' | 'transparenz' | 'nutzung';
 
@@ -13,6 +18,11 @@ export default function LegalScreen() {
   const { resetLocalAppData } = usePreiso();
   const [tab, setTab] = useState<LegalTab>('impressum');
   const [resetDone, setResetDone] = useState(false);
+  const [consentState, setConsentState] = useState(getAdConsentState);
+
+  useEffect(() => {
+    return subscribeAdConsentState(setConsentState);
+  }, []);
 
   const handleResetLocalData = () => {
     resetLocalAppData();
@@ -114,7 +124,7 @@ export default function LegalScreen() {
               Datenschutzerklärung (DSGVO)
             </Text>
             <Text style={[styles.paragraph, { color: theme.textSecondary }]}>
-              Stand: Dezember 2026 · Diese Hinweise informieren nach Art. 13 DSGVO transparent über Datenverarbeitungen bei Nutzung von Preiso. Keine Drittanbieter-Werbetracker (kein IDFA/ATT-Tracking).
+              Stand: Dezember 2026 · Diese Hinweise informieren nach Art. 13 DSGVO transparent über Datenverarbeitungen bei Nutzung von Preiso (inkl. einwilligungsbasierter Bannerwerbung via Google AdMob in den nativen Apps).
             </Text>
 
             <Text style={[styles.subheading, { color: theme.text }]}>
@@ -141,18 +151,42 @@ export default function LegalScreen() {
             </Text>
 
             <Text style={[styles.subheading, { color: theme.text }]}>
-              4. Empfänger, EU-Server & Drittlandtransfer (Art. 44 ff. DSGVO)
+              4. Werbung, Google AdMob, UMP & Apple ATT (Art. 6 Abs. 1 lit. a DSGVO / § 25 TDDDG)
             </Text>
             <Text style={[styles.paragraph, { color: theme.textSecondary }]}>
-              Produkt-, Filial- und Preisdaten liegen auf EU-Servern in Frankfurt am Main (AWS eu-central-1, Neon). Bei optionalen KI-Funktionen über Google Gemini (Google LLC) kann eine Übermittlung in die USA auf Grundlage von EU-Standardvertragsklauseln (SCC) bzw. EU-US Data Privacy Framework erfolgen.
+              In den nativen Mobil-Apps (Android & iOS) schalten wir ab Version 1.1.0 dezente Bannerwerbung über Google AdMob (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland). AdMob wird erst nach Abfrage über die Google User Messaging Platform (UMP) und auf iOS zusätzlich gemäß Apples App Tracking Transparency (ATT) initialisiert. Dabei können – abhängig von deiner Auswahl – Geräte-/Werbe-IDs (Android Werbe-ID bzw. iOS IDFA), ungefähre IP-basierte Standortangaben sowie Anzeigen-Interaktionen verarbeitet werden. Du kannst deine Einwilligung jederzeit hier oder in den Geräteeinstellungen mit Wirkung für die Zukunft widerrufen.
             </Text>
 
             <Text style={[styles.subheading, { color: theme.text }]}>
-              5. Speicherdauer & Betroffenenrechte (Art. 15–21, 77 DSGVO)
+              5. Empfänger, EU-Server & Drittlandtransfer (Art. 44 ff. DSGVO)
             </Text>
             <Text style={[styles.paragraph, { color: theme.textSecondary }]}>
-              Einkaufszettel, Alarme und Bon-Historie verbleiben nur lokal auf deinem Gerät, bis du sie löschst. Gemeldete anonyme Regal-/Bonpreise bleiben ohne Personenbezug zur Preisaktualisierung gespeichert. Es findet kein Profiling (Art. 22 DSGVO) statt. Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerruf erteilter Einwilligungen (Art. 7 Abs. 3 DSGVO) sowie Beschwerde bei einer Datenschutzaufsichtsbehörde (z. B. BayLDA, Ansbach).
+              Produkt-, Filial- und Preisdaten liegen auf EU-Servern in Frankfurt am Main (AWS eu-central-1, Neon). Bei optionalen KI-Funktionen über Google Gemini (Google LLC) sowie beim globalen AdMob-Abruf über Google LLC kann eine Übermittlung in die USA auf Grundlage von EU-Standardvertragsklauseln (SCC) bzw. EU-US Data Privacy Framework erfolgen.
             </Text>
+
+            <Text style={[styles.subheading, { color: theme.text }]}>
+              6. Speicherdauer & Betroffenenrechte (Art. 15–21, 77 DSGVO)
+            </Text>
+            <Text style={[styles.paragraph, { color: theme.textSecondary }]}>
+              Einkaufszettel, Alarme und Bon-Historie verbleiben nur lokal auf deinem Gerät, bis du sie löschst. Gemeldete anonyme Regal-/Bonpreise bleiben ohne Personenbezug zur Preisaktualisierung gespeichert. Es findet keine automatisierte Entscheidungsfindung (Art. 22 DSGVO) statt. Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerruf erteilter Einwilligungen (Art. 7 Abs. 3 DSGVO) sowie Beschwerde bei einer Datenschutzaufsichtsbehörde (z. B. BayLDA, Ansbach).
+            </Text>
+
+            {consentState.privacyOptionsRequired ? (
+              <Pressable
+                onPress={() => void openAdPrivacyOptions()}
+                style={[
+                  styles.resetBtn,
+                  {
+                    backgroundColor: theme.background,
+                    borderColor: theme.border,
+                  },
+                ]}>
+                <Ionicons name="shield-checkmark-outline" size={16} color={theme.primary} />
+                <Text style={[styles.resetBtnText, { color: theme.text }]}>
+                  Werbe- & Datenschutz-Einwilligung ändern
+                </Text>
+              </Pressable>
+            ) : null}
 
             <Pressable
               onPress={handleResetLocalData}

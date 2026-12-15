@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AdBanner } from '@/components/preiso/AdBanner';
 import { OfferBadge } from '@/components/preiso/OfferBadge';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePreiso } from '@/context/preiso-store';
@@ -1104,6 +1105,8 @@ export default function ShoppingListScreen() {
             ) : null}
           </>
         )}
+
+        <AdBanner placement="korb" />
 
         <Pressable
           onPress={() => router.push('/legal')}

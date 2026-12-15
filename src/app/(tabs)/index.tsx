@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AdBanner } from '@/components/preiso/AdBanner';
 import { PreisoLogo } from '@/components/preiso/PreisoLogo';
 import { ProductCard } from '@/components/preiso/ProductCard';
 import { WelcomeOnboardingModal } from '@/components/preiso/WelcomeOnboardingModal';
@@ -557,22 +558,25 @@ export default function DiscoverScreen() {
             />
           )}
           ListFooterComponent={
-            !query.trim() && categoryInfo.hasMore ? (
-              <Pressable
-                onPress={() => void loadMoreCatalogProducts(selectedCategory)}
-                style={[
-                  styles.loadMoreBtn,
-                  { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-                ]}>
-                {loadingMoreProducts ? (
-                  <ActivityIndicator size="small" color={theme.primary} />
-                ) : (
-                  <Text style={[styles.loadMoreBtnText, { color: theme.primary }]}>
-                    Weitere 30 von {categoryInfo.totalCount.toLocaleString('de-DE')} Produkten laden
-                  </Text>
-                )}
-              </Pressable>
-            ) : undefined
+            <View style={{ gap: 12 }}>
+              {!query.trim() && categoryInfo.hasMore ? (
+                <Pressable
+                  onPress={() => void loadMoreCatalogProducts(selectedCategory)}
+                  style={[
+                    styles.loadMoreBtn,
+                    { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+                  ]}>
+                  {loadingMoreProducts ? (
+                    <ActivityIndicator size="small" color={theme.primary} />
+                  ) : (
+                    <Text style={[styles.loadMoreBtnText, { color: theme.primary }]}>
+                      Weitere 30 von {categoryInfo.totalCount.toLocaleString('de-DE')} Produkten laden
+                    </Text>
+                  )}
+                </Pressable>
+              ) : null}
+              <AdBanner placement="discover" />
+            </View>
           }
           ListEmptyComponent={
             <View

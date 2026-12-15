@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { PreisoProvider } from '@/context/preiso-store';
+import { initializePreisoAds } from '@/services/admob';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -13,6 +14,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     SplashScreen.hideAsync();
+    void initializePreisoAds();
   }, []);
 
   return (
