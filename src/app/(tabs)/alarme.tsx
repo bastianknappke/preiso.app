@@ -1,0 +1,530 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { usePreiso } from '@/context/preiso-store';
+import { useTheme } from '@/hooks/use-theme';
+import { formatEuro, getBestOffer, getOfferTotalPrice } from '@/services/basket-optimizer';
+
+export default function AlertsAndReceiptsScreen() {
+  const theme = useTheme();
+  const router = useRouter();
+  const {
+    products,
+    alerts,
+    receipts,
+    coupons,
+    enabledCouponIds,
+    couponSavings,
+    basketOptimization,
+    radiusKm,
+    addToBasket,
+    toggleAlert,
+    toggleCoupon,
+  } = usePreiso();
+
+  const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null);
+  const productMap = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+
+  const totalSavingsPotential = useMemo(
+    () => receipts.reduce((sum, r) => sum + r.potentialSavings, 0),
+    [receipts]
+  );
+
+  const basketMonthlySavings = Number(
+    (basketOptimization.savingsVsBestSingleStore + couponSavings.totalCouponDiscount).toFixed(2)
+  );
+  const combinedSavings = Number((totalSavingsPotential + basketMonthlySavings).toFixed(2));
+  const monthlyGoal = 50;
+  const goalPct = Math.min(100, Math.round((combinedSavings / monthlyGoal) * 100));
+  const saverLevel =
+    combinedSavings >= 50 ? 'Preis-Profi 🏆' : combinedSavings >= 15 ? 'Spar-Fuchs 🦊' : 'Spar-Starter 🌱';
+
+  const handleCopyCouponCode = async (couponId: string, code: string) => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+      }
+      setCopiedCodeId(couponId);
+      setTimeout(() => setCopiedCodeId((prev) => (prev === couponId ? null : prev)), 2000);
+    } catch {
+      // Ignore clipboard failure on native without clipboard module
+    }
+  };
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        style={styles.scroll}
+        showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <Text style={[styles.title, { color: theme.text }]}>Bons & Preisalarme</Text>
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+            Dein Spar-Tracking & Push-Wächter für Lokal + Online
+          </Text>
+        </View>
+
+        <View
+          style={[
+            styles.summaryBanner,
+            { backgroundColor: theme.backgroundSelected, borderColor: theme.primary },
+          ]}>
+          <View style={styles.summaryTopRow}>
+            <View style={styles.levelBadge}>
+              <Ionicons name="trophy-outline" size={14} color={theme.primary} />
+              <Text style={[styles.levelBadgeText, { color: theme.primary }]}>{saverLevel}</Text>
+            </View>
+            <Pressable
+              onPress={() => router.push('/scan')}
+              style={[styles.scanChip, { backgroundColor: theme.primary }]}>
+              <Text style={[styles.scanChipText, { color: theme.primaryText }]}>+ Bon scannen</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.summaryMainRow}>
+            <View style={styles.summaryInfo}>
+              <Text style={[styles.summaryLabel, { color: theme.textSecondary }]}>
+                Dein Spar-Tacho ({receipts.length} Bons + Einkaufszettel)
+              </Text>
+              <Text style={[styles.summaryValue, { color: theme.primary }]}>
+                {formatEuro(combinedSavings)} gespart / möglich
+              </Text>
+            </View>
+          </View>
+
+          <View style={[styles.goalTrack, { backgroundColor: theme.backgroundElement }]}>
+            <View
+              style={[styles.goalFill, { backgroundColor: theme.primary, width: `${goalPct}%` }]}
+            />
+          </View>
+          <Text style={[styles.goalHint, { color: theme.textSecondary }]}>
+            Monatsziel {formatEuro(monthlyGoal)}: {goalPct} % erreicht · Bons {formatEuro(totalSavingsPotential)} + Zettel/Coupons {formatEuro(basketMonthlySavings)}
+          </Text>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>
+            Aktuelle Coupons & Rabatte ({coupons.length})
+          </Text>
+          {coupons.map((coupon) => {
+            const active = enabledCouponIds.includes(coupon.id);
+            const canToggleInBasket = coupon.discountType !== 'info';
+            return (
+              <View
+                key={coupon.id}
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: theme.backgroundElement,
+                    borderColor: active ? theme.primary : theme.border,
+                  },
+                ]}>
+                <View style={styles.couponHeader}>
+                  <View style={styles.couponMetaWrap}>
+                    <Text style={[styles.couponChain, { color: theme.primary }]}>
+                      {coupon.storeChain} · {coupon.validUntilLabel}
+                    </Text>
+                    <Text style={[styles.cardTitle, { color: theme.text }]}>{coupon.title}</Text>
+                  </View>
+                  {canToggleInBasket ? (
+                    <Pressable
+                      onPress={() => toggleCoupon(coupon.id)}
+                      style={[
+                        styles.couponToggleBtn,
+                        {
+                          backgroundColor: active ? theme.primary : theme.backgroundSelected,
+                        },
+                      ]}>
+                      <Text
+                        style={[
+                          styles.couponToggleText,
+                          { color: active ? theme.primaryText : theme.primary },
+                        ]}>
+                        {active ? 'Auf Zettel aktiv' : '+ Einrechnen'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+
+                <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>
+                  {coupon.conditionsText}
+                </Text>
+                <View style={styles.couponFooterRow}>
+                  <Text style={[styles.couponHintText, { color: theme.text }]}>
+                    Einlösen: {coupon.codeOrHint} · {coupon.sourceLabel}
+                  </Text>
+                  {coupon.activationType === 'code' ? (
+                    <Pressable
+                      onPress={() => void handleCopyCouponCode(coupon.id, coupon.codeOrHint)}
+                      style={[styles.copyCodeBtn, { backgroundColor: theme.backgroundSelected }]}>
+                      <Text style={[styles.copyCodeText, { color: theme.primary }]}>
+                        {copiedCodeId === coupon.id ? 'Kopiert ✓' : 'Code kopieren'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Aktive Preisalarme</Text>
+          {alerts.map((alert) => {
+            const product = productMap.get(alert.productId);
+            if (!product) return null;
+            const bestOffer = getBestOffer(product, alert.channel === 'both' ? 'all' : alert.channel, radiusKm);
+            const bestPrice = bestOffer ? getOfferTotalPrice(bestOffer) : null;
+            const isTriggered = bestPrice !== null && bestPrice <= alert.targetPrice;
+
+            return (
+              <Pressable
+                key={alert.id}
+                onPress={() => router.push(`/product/${product.id}`)}
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: theme.backgroundElement,
+                    borderColor: isTriggered && alert.active ? theme.primary : theme.border,
+                  },
+                ]}>
+                <View style={styles.alertRow}>
+                  <View style={styles.alertInfo}>
+                    <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
+                      {product.name}
+                    </Text>
+                    <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>
+                      Zielpreis: {formatEuro(alert.targetPrice)} ·{' '}
+                      {alert.channel === 'both'
+                        ? 'Lokal & Online'
+                        : alert.channel === 'local'
+                          ? 'Nur Lokal'
+                          : 'Nur Online'}
+                    </Text>
+                    {bestOffer && bestPrice !== null ? (
+                      <Text
+                        style={[
+                          styles.statusText,
+                          { color: isTriggered ? theme.primary : theme.textSecondary },
+                        ]}>
+                        {isTriggered
+                          ? `Treffer! Jetzt ${formatEuro(bestPrice)} bei ${bestOffer.storeName}`
+                          : `Aktuell ab ${formatEuro(bestPrice)} (${bestOffer.storeName})`}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  <View style={styles.alertActionsCol}>
+                    {isTriggered ? (
+                      <Pressable
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          addToBasket(product.id, 1);
+                        }}
+                        style={[styles.alertAddBtn, { backgroundColor: theme.primary }]}>
+                        <Text style={[styles.alertAddBtnText, { color: theme.primaryText }]}>
+                          + Zettel
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                    <Switch
+                      value={alert.active}
+                      onValueChange={() => toggleAlert(alert.id)}
+                      trackColor={{ true: theme.primary, false: theme.border }}
+                    />
+                  </View>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Gescannte Kassenbons</Text>
+          {receipts.map((receipt) => (
+            <View
+              key={receipt.id}
+              style={[
+                styles.card,
+                { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+              ]}>
+              <View style={styles.receiptTop}>
+                <View style={styles.receiptInfo}>
+                  <Text style={[styles.cardTitle, { color: theme.text }]}>
+                    {receipt.storeName}
+                  </Text>
+                  <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>
+                    {receipt.branchLabel} · {receipt.dateLabel}
+                  </Text>
+                </View>
+                <View style={styles.receiptAmounts}>
+                  <Text style={[styles.receiptTotal, { color: theme.text }]}>
+                    {formatEuro(receipt.totalPaid)}
+                  </Text>
+                  {receipt.potentialSavings > 0 ? (
+                    <Text style={[styles.receiptSavings, { color: theme.primary }]}>
+                      -{formatEuro(receipt.potentialSavings)} möglich
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+
+              <View style={styles.receiptItemsList}>
+                {receipt.items.slice(0, 3).map((item) => (
+                  <View
+                    key={item.id}
+                    style={[styles.receiptItemRow, { borderTopColor: theme.border }]}>
+                    <Text style={[styles.receiptItemName, { color: theme.text }]} numberOfLines={1}>
+                      {item.matchedName}
+                    </Text>
+                    <Text style={[styles.receiptItemPrice, { color: theme.textSecondary }]}>
+                      {formatEuro(item.paidPrice)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ))}
+        </View>
+
+        <Pressable
+          onPress={() => router.push('/legal')}
+          style={[styles.legalFooter, { borderTopColor: theme.border }]}>
+          <Text style={[styles.legalFooterText, { color: theme.textSecondary }]}>
+            Coupons unterliegen Händlerbedingungen (§ 5a UWG). Alle Preisangaben unverbindlich zzgl. ggf. Pfand (§ 7 PAngV). Impressum, Datenschutz & KI-Hinweise →
+          </Text>
+        </Pressable>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  scroll: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+  },
+  scrollContent: {
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.two,
+    paddingBottom: 32,
+    gap: 16,
+  },
+  header: {
+    gap: 2,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: '800',
+  },
+  subtitle: {
+    fontSize: 13,
+  },
+  summaryBanner: {
+    borderRadius: 18,
+    borderWidth: 1.5,
+    padding: Spacing.three,
+    gap: 10,
+  },
+  summaryTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  levelBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  levelBadgeText: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  summaryMainRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  goalTrack: {
+    height: 8,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  goalFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  goalHint: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  summaryInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  summaryLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  summaryValue: {
+    fontSize: 22,
+    fontWeight: '800',
+  },
+  scanChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  scanChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  section: {
+    gap: 10,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  card: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: Spacing.three,
+    gap: 10,
+  },
+  alertRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  alertInfo: {
+    flex: 1,
+    gap: 3,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  cardMeta: {
+    fontSize: 12,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  receiptTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  receiptInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  receiptAmounts: {
+    alignItems: 'flex-end',
+    gap: 2,
+  },
+  receiptTotal: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  receiptSavings: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  receiptItemsList: {
+    marginTop: 2,
+  },
+  receiptItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  receiptItemName: {
+    flex: 1,
+    fontSize: 13,
+  },
+  receiptItemPrice: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  couponHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  couponMetaWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  couponChain: {
+    fontSize: 12,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+  },
+  couponToggleBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  couponToggleText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  couponHintText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  couponFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  copyCodeBtn: {
+    borderRadius: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  copyCodeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  alertActionsCol: {
+    alignItems: 'flex-end',
+    gap: 6,
+  },
+  alertAddBtn: {
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  alertAddBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  legalFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+    paddingBottom: 6,
+  },
+  legalFooterText: {
+    fontSize: 11,
+    lineHeight: 16,
+  },
+});
