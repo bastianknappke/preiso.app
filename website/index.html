@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Preiso – Alle Preise. Vor Ort &amp; Online. In einer App.</title>
+  <meta name="description" content="Vergleiche Supermarkt-, Drogerie-, Baumarkt- und Online-Preise inklusive Versand für deine Postleitzahl. Trainiere lokale Preise per Kassenbon wie ein Preis-Radar." />
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="nav-wrap">
+    <div class="container nav">
+      <a href="/" class="brand" aria-label="Preiso Startseite">
+        <img src="/assets/preiso-mark.png" alt="Preiso Logo" />
+        <span class="brand-name">Preiso<span class="brand-dot" aria-hidden="true"></span></span>
+      </a>
+      <nav class="nav-links" aria-label="Hauptnavigation">
+        <a href="#funktionen">Funktionen</a>
+        <a href="#radar">Kassenbon-Radar</a>
+        <a href="#maerkte">Märkte</a>
+        <a href="/kontakt">Kontakt</a>
+      </nav>
+      <a href="#radar" class="btn btn-primary">So funktioniert’s</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">
+            <span class="eyebrow-pulse" aria-hidden="true"></span>
+            Waze für Preise · Deutschlandweit nach PLZ
+          </div>
+          <h1>
+            Alle Preise.<br />
+            <span class="gradient-text">Vor Ort &amp; Online.</span><br />
+            In einer App.
+          </h1>
+          <p class="hero-sub">
+            Schluss mit zehn verschiedenen Prospekt-Apps: Preiso vergleicht Supermarkt, Drogerie,
+            Baumarkt &amp; Online-Shops inklusive Versand direkt für deine Postleitzahl – trainiert
+            durch echte Kassenbons aus deiner Nachbarschaft.
+          </p>
+
+          <div class="hero-actions">
+            <a href="#radar" class="btn btn-primary">So funktioniert das Preis-Radar</a>
+            <a href="#funktionen" class="btn btn-ghost">Funktionen entdecken</a>
+          </div>
+        </div>
+
+        <div class="phone-stage">
+          <div class="phone-glow" aria-hidden="true"></div>
+          <div class="phone-frame" aria-label="Interaktive App-Vorschau">
+            <div class="phone-screen">
+              <div class="mock-top">
+                <div class="mock-brand">
+                  <img src="/assets/preiso-mark.png" alt="" />
+                  <span>Preiso</span>
+                </div>
+                <div class="mock-plz-tabs" role="group" aria-label="Postleitzahl testen">
+                  <button type="button" class="plz-chip active" data-plz="10115">10115 Berlin</button>
+                  <button type="button" class="plz-chip" data-plz="97453">97453 Schonungen</button>
+                </div>
+              </div>
+
+              <div class="mock-mode-tabs" role="tablist" aria-label="App-Funktion wählen">
+                <button type="button" class="mode-btn active" data-mode="compare">Preisvergleich</button>
+                <button type="button" class="mode-btn" data-mode="list">Einkaufszettel</button>
+                <button type="button" class="mode-btn" data-mode="radar">Kassenbon-Radar</button>
+              </div>
+
+              <div id="mock-content"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="container">
+      <div class="stats-strip">
+        <div class="stat-card">
+          <div class="stat-num">8.696+</div>
+          <div class="stat-label">Produkte mit aktiven Preisen zum Start</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">1.026+</div>
+          <div class="stat-label">Hinterlegte Märkte in ganz Deutschland</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">20–40</div>
+          <div class="stat-label">Neue Lokalpreise pro gescanntem Kassenbon</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">0</div>
+          <div class="stat-label">Werbetracker – kein IDFA, EU-Server in Frankfurt</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="funktionen" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Besser als reine Prospekt-Apps.</h2>
+          <p>
+            Ob Kiste Cola im Angebot, Spülmaschinentabs in der Drogerie oder Wandfarbe im Baumarkt:
+            Preiso rechnet Gesamtpreise inklusive Versand und Coupons zusammen.
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card">
+            <div class="bento-icon">€</div>
+            <h3>Vor Ort vs. Online inkl. Versand</h3>
+            <p>
+              Jede Produktkarte zeigt den günstigsten Markt in deiner PLZ direkt neben dem
+              günstigsten Online-Gesamtpreis inklusive Standardversand.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon">✓</div>
+            <h3>Intelligenter Einkaufszettel</h3>
+            <p>
+              Schreib einfach „2x Cola, Hafermilch, Wandfarbe“ – Preiso erkennt Mengen, verknüpft
+              echte Artikel und berechnet deinen günstigsten Zielmarkt.
+            </p>
+          </article>
+
+          <article class="bento-card featured">
+            <div class="bento-icon">◎</div>
+            <h3>Kassenbon-KI &amp; Barcode-Scan</h3>
+            <p>
+              Scanne Barcodes direkt am Regal oder lade nach dem Einkauf kurz deinen Kassenbon hoch
+              – so bleiben die Preise in deiner Stadt jeden Tag aktuell.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="radar" class="section">
+      <div class="container">
+        <div class="radar-banner">
+          <div>
+            <div class="eyebrow">Community-Prinzip · Preis-Radar</div>
+            <h2 style="margin: 0 0 12px; font-size: clamp(1.6rem, 3vw, 2.2rem); letter-spacing: -0.03em;">
+              So trainiert dein Kassenbon echte Filialpreise.
+            </h2>
+            <p style="margin: 0 0 22px; color: var(--text-soft);">
+              Wie bei Waze im Straßenverkehr profitiert jede Region von echten Meldungen aus der
+              Nachbarschaft. Kein Prospekt kann jeden Alltagsartikel abbilden – Kassenbons schon.
+            </p>
+            <a href="/kontakt" class="btn btn-primary">Kontakt &amp; Feedback</a>
+          </div>
+          <div class="radar-steps">
+            <div class="radar-step"><strong>1. Normal einkaufen:</strong> Wie gewohnt an der Kasse zahlen und den Bon mitnehmen.</div>
+            <div class="radar-step"><strong>2. Kurz abfotografieren:</strong> Im Scan-Tab optional mit KI-Erkennung auslesen lassen (DSGVO Opt-in).</div>
+            <div class="radar-step"><strong>3. Region updaten:</strong> Bis zu 40 Lokalpreise wandern anonym für deine PLZ in die App.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="maerkte" class="section">
+      <div class="container">
+        <div class="chains-box">
+          <h2 style="margin: 0 0 8px; letter-spacing: -0.02em;">Supermarkt, Drogerie, Baumarkt &amp; Online</h2>
+          <p style="margin: 0; color: var(--text-muted);">
+            Filialstandorte werden bundesweit nach deiner PLZ ermittelt – vom Discounter bis zum Fachmarkt.
+          </p>
+          <div class="chain-pills">
+            <span class="chain-pill">Lidl</span>
+            <span class="chain-pill">ALDI</span>
+            <span class="chain-pill">REWE</span>
+            <span class="chain-pill">EDEKA</span>
+            <span class="chain-pill">Kaufland</span>
+            <span class="chain-pill">Netto</span>
+            <span class="chain-pill">dm</span>
+            <span class="chain-pill">Rossmann</span>
+            <span class="chain-pill">OBI</span>
+            <span class="chain-pill">BAUHAUS</span>
+            <span class="chain-pill">HORNBACH</span>
+            <span class="chain-pill">toom</span>
+            <span class="chain-pill">MediaMarkt</span>
+            <span class="chain-pill">SATURN</span>
+            <span class="chain-pill">Amazon</span>
+          </div>
+          <p class="chain-note">
+            Hinweis (§ 23 MarkenG): Genannte Marken- und Handelsnamen gehören ihren jeweiligen Inhabern
+            und dienen ausschließlich der sachlichen Sortiments- und Preiszuordnung. Maßgeblich ist stets
+            der Preis an der Kasse bzw. im Checkout des jeweiligen Händlers.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>© 2026 Preiso · Bastian Knappke · Kreuzbergring 43 · 97453 Schonungen</div>
+      <div class="footer-links">
+        <a href="/impressum">Impressum</a>
+        <a href="/datenschutz">Datenschutz</a>
+        <a href="/kontakt">Kontakt</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var activePlz = '10115';
+      var activeMode = 'compare';
+      var container = document.getElementById('mock-content');
+
+      var data = {
+        '10115': {
+          city: 'Berlin',
+          compare: {
+            cat: 'COCA-COLA · GETRÄNKE',
+            title: 'Coca-Cola Original Kiste',
+            sub: '12 × 1,0 L (zzgl. Pfand) · EAN 5449000054227',
+            badge: 'Spare 2,50 € vor Ort',
+            localPrice: '10,99 €',
+            localStore: 'Kaufland · 0,2 km',
+            onlinePrice: '13,49 €',
+            onlineStore: 'flaschenpost · Heute 120 Min',
+            localWinner: true
+          },
+          list: {
+            cat: 'EINKAUFSZETTEL · 10 KM',
+            title: 'Bester Einzelmarkt in Berlin: Lidl',
+            sub: '2× Cola Kiste · Hafermilch · Spülmaschinentabs',
+            badge: '4,10 € mit Coupon gespart',
+            localPrice: '21,45 €',
+            localStore: 'Lidl · 0,8 km',
+            onlinePrice: '26,90 €',
+            onlineStore: 'Online inkl. Versand',
+            localWinner: true
+          },
+          radar: {
+            cat: 'KASSENBON-RADAR · LIVE',
+            title: 'REWE Kassenbon gescannt',
+            sub: 'Vor 4 Min in Berlin (10115) geteilt',
+            badge: '+24 Lokalpreise trainiert',
+            localPrice: '1,19 €',
+            localStore: 'Paulaner Spezi · lokal bestätigt',
+            onlinePrice: '24',
+            onlineStore: 'Aktualisierte Artikel für alle',
+            localWinner: true
+          }
+        },
+        '97453': {
+          city: 'Schonungen',
+          compare: {
+            cat: 'BAUMARKT & WERKZEUG',
+            title: 'Kärcher K 4 Power Control',
+            sub: 'Hochdruckreiniger · EAN 4054278618227',
+            badge: 'Spare 20,00 € online',
+            localPrice: '229,00 €',
+            localStore: 'OBI · 5,4 km',
+            onlinePrice: '209,00 €',
+            onlineStore: 'Amazon · inkl. Versand',
+            localWinner: false
+          },
+          list: {
+            cat: 'EINKAUFSZETTEL · 10 KM',
+            title: 'Bester Markt in Schonungen: EDEKA',
+            sub: 'Wocheneinkauf inkl. Getränke & Drogerie',
+            badge: '3,80 € günstiger vor Ort',
+            localPrice: '19,89 €',
+            localStore: 'EDEKA · 2,1 km',
+            onlinePrice: '23,69 €',
+            onlineStore: 'Online inkl. Versand',
+            localWinner: true
+          },
+          radar: {
+            cat: 'KASSENBON-RADAR · LIVE',
+            title: 'Netto Kassenbon hochgeladen',
+            sub: 'Hilft der gesamten PLZ 97453',
+            badge: '+31 Lokalpreise trainiert',
+            localPrice: '0,95 €',
+            localStore: 'Shampoo · vor Ort bestätigt',
+            onlinePrice: '31',
+            onlineStore: 'Neue Preise in Schonungen',
+            localWinner: true
+          }
+        }
+      };
+
+      function render() {
+        var item = data[activePlz][activeMode];
+        container.innerHTML =
+          '<div class="mock-card">' +
+            '<div>' +
+              '<div class="mock-cat">' + item.cat + '</div>' +
+              '<div class="mock-title">' + item.title + '</div>' +
+              '<div class="mock-sub">' + item.sub + '</div>' +
+            '</div>' +
+            '<span class="mock-save">' + item.badge + '</span>' +
+            '<div class="mock-prices">' +
+              '<div class="mock-price-box ' + (item.localWinner ? 'winner' : '') + '">' +
+                '<div class="mock-box-label">' + (item.localWinner ? '✓ Lokal heute' : 'Lokal heute') + '</div>' +
+                '<div class="mock-box-val">' + item.localPrice + '</div>' +
+                '<div class="mock-box-store">' + item.localStore + '</div>' +
+              '</div>' +
+              '<div class="mock-price-box ' + (!item.localWinner ? 'winner' : '') + '">' +
+                '<div class="mock-box-label">' + (!item.localWinner ? '✓ Online inkl. Versand' : 'Online / Effekt') + '</div>' +
+                '<div class="mock-box-val">' + item.onlinePrice + '</div>' +
+                '<div class="mock-box-store">' + item.onlineStore + '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+      }
+
+      document.querySelectorAll('.plz-chip').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activePlz = btn.getAttribute('data-plz');
+          document.querySelectorAll('.plz-chip').forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          render();
+        });
+      });
+
+      document.querySelectorAll('.mode-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activeMode = btn.getAttribute('data-mode');
+          document.querySelectorAll('.mode-btn').forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          render();
+        });
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

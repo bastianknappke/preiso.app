@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kontakt – Preiso</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="nav-wrap">
+    <div class="container nav">
+      <a href="/" class="brand">
+        <img src="/assets/preiso-mark.png" alt="Preiso Logo" />
+        <span class="brand-name">Preiso<span class="brand-dot" aria-hidden="true"></span></span>
+      </a>
+      <nav class="nav-links">
+        <a href="/">Startseite</a>
+        <a href="/impressum">Impressum</a>
+        <a href="/datenschutz">Datenschutz</a>
+        <a href="/kontakt">Kontakt</a>
+      </nav>
+      <a href="/" class="btn btn-ghost">Zur App-Übersicht</a>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <div class="container">
+      <article class="legal-card">
+        <h1>Kontakt</h1>
+        <p>
+          Du hast Fragen zu Preiso, möchtest einen falschen Preis melden (Art. 16 DSA)
+          oder als Händler bzw. Partner Kontakt aufnehmen? Schreib direkt über dieses Formular.
+        </p>
+
+        <form id="contact-form" class="contact-form">
+          <label class="field-label">
+            Name
+            <input class="input" type="text" name="name" required placeholder="Dein Name" />
+          </label>
+
+          <label class="field-label">
+            E-Mail-Adresse
+            <input class="input" type="email" name="email" required placeholder="deine@mail.de" />
+          </label>
+
+          <label class="field-label">
+            Anliegen
+            <select class="select" name="topic">
+              <option value="feedback">Allgemeine Frage &amp; App-Feedback</option>
+              <option value="dsa">Preis korrigieren / Inhalt melden (Art. 16 DSA)</option>
+              <option value="partner">Händler-, Prospekt- oder Partneranfrage</option>
+            </select>
+          </label>
+
+          <label class="field-label">
+            Nachricht
+            <textarea class="textarea" name="message" rows="5" required placeholder="Wie können wir dir helfen?"></textarea>
+          </label>
+
+          <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">
+            Mit dem Absenden bestätigst du, dass wir deine Angaben zur Beantwortung deiner Anfrage gemäß unserer
+            <a href="/datenschutz" style="color: var(--primary-bright); text-decoration: underline;">Datenschutzerklärung</a> verarbeiten dürfen.
+          </p>
+
+          <button type="submit" class="btn btn-primary" style="align-self: flex-start;">Nachricht absenden</button>
+          <div id="form-status" class="form-status" role="status" aria-live="polite"></div>
+        </form>
+      </article>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>© 2026 Preiso · Bastian Knappke · 97453 Schonungen</div>
+      <div class="footer-links">
+        <a href="/">Startseite</a>
+        <a href="/impressum">Impressum</a>
+        <a href="/datenschutz">Datenschutz</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var form = document.getElementById('contact-form');
+      var statusEl = document.getElementById('form-status');
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        var data = new FormData(form);
+        var payload = {
+          name: String(data.get('name') || '').trim(),
+          email: String(data.get('email') || '').trim(),
+          topic: String(data.get('topic') || 'feedback'),
+          message: String(data.get('message') || '').trim()
+        };
+
+        statusEl.className = 'form-status visible ok';
+        statusEl.textContent = 'Wird gesendet…';
+
+        try {
+          var endpoint = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+            ? 'http://localhost:8787/api/contact'
+            : '/api/contact';
+          var res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) {
+            throw new Error('Request failed');
+          }
+          form.reset();
+          statusEl.textContent = 'Danke! Deine Nachricht ist angekommen und wird schnellstmöglich beantwortet.';
+        } catch (err) {
+          statusEl.textContent = 'Formular bereit – sobald die Live-API (api.preiso.app) verbunden ist, werden Anfragen direkt gespeichert.';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

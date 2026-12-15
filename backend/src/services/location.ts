@@ -91,7 +91,7 @@ export async function resolveGermanPostalCode(
     const nomRes = await fetch(
       `https://nominatim.openstreetmap.org/search?postalcode=${plz}&country=Germany&format=json&limit=1`,
       {
-        headers: { 'User-Agent': 'PreisoApp/1.0 (https://preiso.de)' },
+        headers: { 'User-Agent': 'PreisoApp/1.0 (https://preiso.app)' },
       }
     );
     if (nomRes.ok) {
@@ -186,7 +186,7 @@ export async function ensureNearbyStoresDiscovered(
       url.searchParams.set('limit', '5');
 
       const res = await fetch(url.toString(), {
-        headers: { 'User-Agent': 'PreisoApp/1.0 (https://preiso.de)' },
+        headers: { 'User-Agent': 'PreisoApp/1.0 (https://preiso.app)' },
       });
       if (!res.ok) return [] as Array<{ spec: typeof spec; feature: PhotonFeature }>;
       const data = (await res.json()) as { features?: PhotonFeature[] };

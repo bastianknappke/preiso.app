@@ -1176,6 +1176,49 @@ app.post('/api/feeds/import-prospekt', async (c) => {
   return c.json({ ok: true, ...result });
 });
 
-serve({ fetch: app.fetch, port: config.port }, (info) => {
-  console.log(`Preiso Backend läuft auf http://localhost:${info.port}`);
+app.post('/api/contact', async (c) => {
+  if (!hasDatabase()) {
+    return c.json({ error: 'DATABASE_URL ist nicht konfiguriert.' }, 503);
+  }
+  const body = (await c.req.json()) as {
+    name?: string;
+    email?: string;
+    topic?: string;
+    message?: string;
+  };
+  const name = (body.name ?? '').trim().slice(0, 120);
+  const email = (body.email ?? '').trim().slice(0, 160);
+  const topic = (body.topic ?? 'feedback').trim().slice(0, 60);
+  const message = (body.message ?? '').trim().slice(0, 4000);
+  if (!name || !email.includes('@') || message.length < 3) {
+    return c.json({ error: 'Bitte gültige Kontaktangaben senden.' }, 400);
+  }
+
+  const pool = getPool();
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS contact_messages (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      topic TEXT NOT NULL,
+      message TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query(
+    `INSERT INTO contact_messages (id, name, email, topic, message)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [`msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name, email, topic, message]
+  );
+
+  return c.json({ ok: true });
 });
+
+if (!process.env.VERCEL) {
+  serve({ fetch: app.fetch, port: config.port }, (info) => {
+    console.log(`Preiso Backend läuft auf http://localhost:${info.port}`);
+  });
+}
+
+export { app };
+export default app;

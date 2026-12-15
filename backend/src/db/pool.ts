@@ -12,7 +12,7 @@ export function getPool(): Pool {
     poolInstance = new Pool({
       connectionString: config.databaseUrl,
       ssl: config.databaseUrl.includes('localhost') ? undefined : { rejectUnauthorized: false },
-      max: 10,
+      max: process.env.VERCEL ? 3 : 10,
     });
   }
   return poolInstance;

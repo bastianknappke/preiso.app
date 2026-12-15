@@ -35,6 +35,8 @@ yarn-error.*
 .env*.local
 backend/.env
 backend/node_modules/
+backend/dist/
+.vercel
 
 # typescript
 *.tsbuildinfo
@@ -44,3 +46,5 @@ example
 # generated native folders
 /ios
 /android
+.vercel
+.env*

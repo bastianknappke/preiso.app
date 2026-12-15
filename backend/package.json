@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
+    "build": "tsc",
     "start": "tsx src/index.ts",
+    "start:prod": "node dist/index.js",
     "db:migrate": "tsx src/db/migrate.ts",
     "import:off": "tsx src/scripts/import-off.ts",
     "import:bulk": "tsx src/scripts/import-off-bulk.ts",
