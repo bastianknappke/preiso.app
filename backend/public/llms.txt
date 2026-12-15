@@ -20,5 +20,6 @@ Preiso hilft Verbraucherinnen und Verbrauchern in Deutschland beim täglichen Ei
 - Kontakt & Preismeldungen (Art. 16 DSA): https://www.preiso.app/kontakt
 - Impressum (§ 5 DDG): https://www.preiso.app/impressum
 - Datenschutzerklärung (DSGVO): https://www.preiso.app/datenschutz
+- Nutzungsbedingungen, Haftung & PAngV: https://www.preiso.app/nutzung
 - Sitemap: https://www.preiso.app/sitemap.xml
 - E-Mail: kontakt@preiso.app

@@ -128,7 +128,7 @@ export default function LegalScreen() {
               2. Standort & Postleitzahl (Art. 6 Abs. 1 lit. a / b DSGVO)
             </Text>
             <Text style={[styles.paragraph, { color: theme.textSecondary }]}>
-              GPS-Zugriff erfolgt ausschließlich nach ausdrücklicher Gerätefreigabe zur Ermittlung deiner PLZ (Widerruf jederzeit in den Systemeinstellungen). Alternativ kannst du jede PLZ manuell ohne GPS eingeben. Zur Umkreisberechnung nutzen wir unseren EU-Datenbankserver (Neon PostgreSQL, Frankfurt am Main) sowie OpenPLZ / OpenStreetMap Nominatim.
+              GPS-Zugriff erfolgt ausschließlich nach ausdrücklicher Gerätefreigabe zur Ermittlung deiner PLZ (Widerruf jederzeit in den Systemeinstellungen). Alternativ kannst du jede PLZ manuell ohne GPS eingeben. Zur Umkreisberechnung nutzen wir unseren EU-Datenbankserver (Neon PostgreSQL, Frankfurt am Main) sowie OpenPLZ und OpenStreetMap (Nominatim / Photon).
             </Text>
 
             <Text style={[styles.subheading, { color: theme.text }]}>
@@ -151,7 +151,7 @@ export default function LegalScreen() {
               5. Speicherdauer & Betroffenenrechte (Art. 15–21, 77 DSGVO)
             </Text>
             <Text style={[styles.paragraph, { color: theme.textSecondary }]}>
-              Einkaufszettel, Alarme und Bon-Historie verbleiben nur lokal in deiner App-Sitzung, bis du sie löschst. Gemeldete anonyme Regal-/Bonpreise bleiben ohne Personenbezug zur Preisaktualisierung gespeichert. Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerruf erteilter Einwilligungen (Art. 7 Abs. 3 DSGVO) sowie Beschwerde bei einer Datenschutzaufsichtsbehörde.
+              Einkaufszettel, Alarme und Bon-Historie verbleiben nur lokal auf deinem Gerät, bis du sie löschst. Gemeldete anonyme Regal-/Bonpreise bleiben ohne Personenbezug zur Preisaktualisierung gespeichert. Es findet kein Profiling (Art. 22 DSGVO) statt. Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerruf erteilter Einwilligungen (Art. 7 Abs. 3 DSGVO) sowie Beschwerde bei einer Datenschutzaufsichtsbehörde (z. B. BayLDA, Ansbach).
             </Text>
 
             <Pressable

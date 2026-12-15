@@ -46,31 +46,36 @@
           Kontakt: <a href="/kontakt" style="color: var(--primary-bright); text-decoration: underline;">https://www.preiso.app/kontakt</a> · E-Mail: <a href="mailto:kontakt@preiso.app" style="color: var(--primary-bright); text-decoration: underline;">kontakt@preiso.app</a>
         </p>
 
-        <h2>2. Standort &amp; Postleitzahl (Art. 6 Abs. 1 lit. a / b DSGVO)</h2>
+        <h2>2. Server-Logfiles &amp; Website-Hosting (Art. 6 Abs. 1 lit. f DSGVO)</h2>
         <p>
-          GPS-Zugriff in der App erfolgt ausschließlich nach ausdrücklicher Gerätefreigabe zur Ermittlung deiner Postleitzahl (Widerruf jederzeit in den Systemeinstellungen). Alternativ kannst du jede PLZ manuell ohne GPS eingeben. Zur Umkreisberechnung nutzen wir unseren EU-Datenbankserver (Neon PostgreSQL, Frankfurt am Main) sowie OpenPLZ / OpenStreetMap Nominatim.
+          Beim Aufruf von https://www.preiso.app oder der API erhebt der Hoster Vercel technisch erforderliche Server-Logfiles (IP-Adresse, Zeitstempel, aufgerufene URL, Browser-/Geräte-Header) zur Auslieferung und Abwehr von Missbrauch. Eine Zusammenführung mit anderen Daten erfolgt nicht.
         </p>
 
-        <h2>3. Kamera, Barcode-Suche &amp; Kassenbon-KI</h2>
+        <h2>3. Standort &amp; Postleitzahl (Art. 6 Abs. 1 lit. a / b DSGVO)</h2>
+        <p>
+          GPS-Zugriff in der App erfolgt ausschließlich nach ausdrücklicher Gerätefreigabe zur Ermittlung deiner Postleitzahl (Widerruf jederzeit in den Systemeinstellungen). Alternativ kannst du jede PLZ manuell ohne GPS eingeben. Zur Umkreisberechnung nutzen wir unseren EU-Datenbankserver (Neon PostgreSQL, Frankfurt am Main) sowie OpenPLZ und OpenStreetMap (Nominatim / Photon).
+        </p>
+
+        <h2>4. Kamera, Barcode-Suche &amp; Kassenbon-KI</h2>
         <ul>
           <li><strong>Barcode-Scan &amp; Produktsuche (Art. 6 Abs. 1 lit. b DSGVO):</strong> Es werden nur die gescannte EAN/GTIN oder Suchbegriffe abgefragt.</li>
           <li><strong>Kassenbon-KI (Art. 6 Abs. 1 lit. a DSGVO):</strong> Hochgeladene Bon-Fotos werden ausschließlich nach deiner expliziten Opt-in-Einwilligung im Scan-Tab an die Google Gemini API übermittelt. Bitte fotografiere keine persönlichen Karten-, IBAN- oder Kundenkonto-Daten am Bon-Ende mit.</li>
           <li><strong>Smart-Einkaufszettel (Art. 6 Abs. 1 lit. b / f DSGVO):</strong> Eingegebene Einkaufslisten-Texte werden zur Mengenerkennung &amp; Produktzuordnung verarbeitet – bitte keine Klarnamen eingeben.</li>
         </ul>
 
-        <h2>4. Kontaktformular auf preiso.app (Art. 6 Abs. 1 lit. b / f DSGVO)</h2>
+        <h2>5. Kontaktformular auf www.preiso.app (Art. 6 Abs. 1 lit. b / f DSGVO)</h2>
         <p>
-          Wenn du uns über das Kontaktformular anschreibst, verarbeiten wir deinen Namen, deine E-Mail-Adresse, dein Anliegen und deine Nachricht ausschließlich zur Bearbeitung deiner Anfrage.
+          Wenn du uns über das Kontaktformular anschreibst, speichern wir deinen Namen, deine E-Mail-Adresse, dein Anliegen und deine Nachricht ausschließlich zur Bearbeitung deiner Anfrage und löschen sie nach abschließender Erledigung, sofern keine gesetzlichen Aufbewahrungsfristen entgegenstehen.
         </p>
 
-        <h2>5. Empfänger, EU-Server &amp; Drittlandtransfer (Art. 44 ff. DSGVO)</h2>
+        <h2>6. Empfänger, EU-Server &amp; Drittlandtransfer (Art. 44 ff. DSGVO)</h2>
         <p>
-          Produkt-, Filial- und Preisdaten liegen auf EU-Servern in Frankfurt am Main (AWS eu-central-1, Neon). Bei optionalen KI-Funktionen über Google Gemini (Google LLC) kann eine Übermittlung in die USA auf Grundlage von EU-Standardvertragsklauseln (SCC) bzw. EU-US Data Privacy Framework erfolgen. Website-Hosting erfolgt über Vercel.
+          Produkt-, Filial- und Preisdaten liegen auf EU-Servern in Frankfurt am Main (AWS eu-central-1, Neon). Bei optionalen KI-Funktionen über Google Gemini (Google LLC) sowie beim globalen Website-/Edge-Routing über Vercel Inc. kann eine Übermittlung in die USA auf Grundlage von EU-Standardvertragsklauseln (SCC) bzw. EU-US Data Privacy Framework erfolgen.
         </p>
 
-        <h2>6. Speicherdauer &amp; Betroffenenrechte (Art. 15–21, 77 DSGVO)</h2>
+        <h2>7. Speicherdauer, kein Profiling &amp; Betroffenenrechte (Art. 15–22, 77 DSGVO)</h2>
         <p>
-          Einkaufszettel, Preisalarme und Bon-Historie verbleiben lokal auf deinem Gerät, bis du sie in den Rechtseinstellungen löschst. Gemeldete anonyme Regal-/Bonpreise bleiben ohne Personenbezug zur Preisaktualisierung gespeichert. Du hast jederzeit das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerruf erteilter Einwilligungen sowie Beschwerde bei einer Datenschutzaufsichtsbehörde.
+          Einkaufszettel, Preisalarme und Bon-Historie verbleiben lokal auf deinem Gerät, bis du sie in den Rechtseinstellungen löschst. Gemeldete anonyme Regal-/Bonpreise bleiben ohne Personenbezug zur Preisaktualisierung gespeichert. Es findet keine automatisierte Entscheidungsfindung und kein Profiling (Art. 22 DSGVO) statt. Du hast jederzeit das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerruf erteilter Einwilligungen sowie Beschwerde bei einer Datenschutzaufsichtsbehörde (für Bayern z. B. beim Bayerischen Landesamt für Datenschutzaufsicht, Promenade 18, 91522 Ansbach).
         </p>
       </article>
     </div>
@@ -82,6 +87,7 @@
       <div class="footer-links">
         <a href="/">Startseite</a>
         <a href="/impressum">Impressum</a>
+        <a href="/nutzung">Nutzung &amp; Haftung</a>
         <a href="/kontakt">Kontakt</a>
       </div>
     </div>
