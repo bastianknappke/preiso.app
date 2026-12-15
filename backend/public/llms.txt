@@ -1,0 +1,24 @@
+# Preiso
+
+> Deutscher Preisvergleich für lokale Filialpreise und Online-Shops inklusive Versand – kombiniert in einer App nach Postleitzahl.
+
+Preiso hilft Verbraucherinnen und Verbrauchern in Deutschland beim täglichen Einkauf: Statt nur wöchentliche Prospekte durchzublättern, vergleicht die App Supermarkt-, Drogerie-, Baumarkt-, Elektronik- und Online-Preise inklusive Standardversand für eine gewählte Postleitzahl und einen Umkreis (5, 10 oder 20 km).
+
+## Kernfunktionen
+- **Lokal & Online im Direktvergleich:** Zeigt den günstigsten Preis in nahen Märkten direkt neben dem günstigsten Online-Gesamtpreis inkl. Versandkosten.
+- **Intelligenter Einkaufszettel:** Erkennt Freitext-Eingaben (z. B. `2x Cola, Hafermilch, Wandfarbe`), verknüpft bepreiste Produkte, berücksichtigt aktive Coupons und ermittelt den günstigsten Zielmarkt.
+- **Kassenbon-Radar & Barcode-Scan:** Nutzer können EAN-Barcodes am Regal prüfen oder nach dem Einkauf Kassenbons fotografieren (optional per KI mit ausdrücklicher DSGVO-Opt-in-Einwilligung), um jeweils 20–40 aktuelle Lokalpreise für ihre PLZ beizusteuern.
+- **Deutschlandweite PLZ-Abdeckung:** Dynamische Umkreis- und Filialauflösung für jede deutsche 5-stellige Postleitzahl (u. a. Lidl, ALDI, REWE, EDEKA, Kaufland, Netto, dm, Rossmann, OBI, BAUHAUS, HORNBACH, toom, MediaMarkt, SATURN und Online-Shops wie Amazon).
+
+## Datenschutz & Transparenz
+- **Kostenlos & ohne Werbetracker:** Kein IDFA/ATT-Tracking.
+- **EU-Hosting:** Produkt-, Filial- und Preisdatenbank in Frankfurt am Main (Neon PostgreSQL, AWS `eu-central-1`).
+- **Preistransparenz (§ 7 PAngV):** Orientierungspreise inkl. Zeitstempel, Quelle und Versandhinweis (zzgl. gesetzlichem Pfand bei pfandpflichtigen Getränken). Maßgeblich ist stets der Kassen- bzw. Checkout-Preis beim Händler.
+
+## Wichtige URLs
+- Startseite: https://www.preiso.app/
+- Kontakt & Preismeldungen (Art. 16 DSA): https://www.preiso.app/kontakt
+- Impressum (§ 5 DDG): https://www.preiso.app/impressum
+- Datenschutzerklärung (DSGVO): https://www.preiso.app/datenschutz
+- Sitemap: https://www.preiso.app/sitemap.xml
+- E-Mail: kontakt@preiso.app

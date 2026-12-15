@@ -3,9 +3,126 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Preiso – Alle Preise. Vor Ort &amp; Online. In einer App.</title>
-  <meta name="description" content="Vergleiche Supermarkt-, Drogerie-, Baumarkt- und Online-Preise inklusive Versand für deine Postleitzahl. Trainiere lokale Preise per Kassenbon wie ein Preis-Radar." />
+  <title>Preiso – Lokal &amp; Online Preisvergleich für Deutschland nach PLZ</title>
+  <meta name="description" content="Preiso vergleicht Supermarkt-, Drogerie-, Baumarkt-, Elektronik- und Online-Preise inklusive Versand für deine Postleitzahl in Deutschland – mit Smart-Einkaufszettel, Barcode-Scan und Kassenbon-Preisradar." />
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+  <meta name="theme-color" content="#070d17" />
+  <meta name="geo.region" content="DE" />
+  <meta name="geo.placename" content="Deutschland" />
+  <link rel="canonical" href="https://www.preiso.app/" />
+  <link rel="alternate" hreflang="de-DE" href="https://www.preiso.app/" />
+  <link rel="alternate" type="text/plain" title="LLMs Info" href="/llms.txt" />
+  <link rel="manifest" href="/site.webmanifest" />
   <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="apple-touch-icon" href="/assets/preiso-mark.png" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="de_DE" />
+  <meta property="og:site_name" content="Preiso" />
+  <meta property="og:title" content="Preiso – Alle Preise. Vor Ort &amp; Online. In einer App." />
+  <meta property="og:description" content="Vergleiche Supermarkt-, Drogerie-, Baumarkt- &amp; Online-Preise inklusive Versand für deine PLZ in Deutschland – trainiert durch echte Kassenbons." />
+  <meta property="og:url" content="https://www.preiso.app/" />
+  <meta property="og:image" content="https://www.preiso.app/assets/preiso-og.png" />
+  <meta property="og:image:width" content="1024" />
+  <meta property="og:image:height" content="1024" />
+  <meta property="og:image:alt" content="Preiso App-Icon und Logo" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Preiso – Lokal &amp; Online Preisvergleich für Deutschland" />
+  <meta name="twitter:description" content="Finde den günstigsten Gesamtpreis vor Ort und online inkl. Versand für deine PLZ." />
+  <meta name="twitter:image" content="https://www.preiso.app/assets/preiso-og.png" />
+
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://www.preiso.app/#organization",
+          "name": "Preiso",
+          "url": "https://www.preiso.app/",
+          "email": "kontakt@preiso.app",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://www.preiso.app/assets/preiso-og.png"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Kreuzbergring 43",
+            "postalCode": "97453",
+            "addressLocality": "Schonungen",
+            "addressCountry": "DE"
+          }
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://www.preiso.app/#website",
+          "url": "https://www.preiso.app/",
+          "name": "Preiso",
+          "inLanguage": "de-DE",
+          "publisher": { "@id": "https://www.preiso.app/#organization" }
+        },
+        {
+          "@type": "MobileApplication",
+          "@id": "https://www.preiso.app/#app",
+          "name": "Preiso – Lokal & Online Preisvergleich",
+          "applicationCategory": "ShoppingApplication",
+          "operatingSystem": "iOS, Android, Web",
+          "inLanguage": "de-DE",
+          "url": "https://www.preiso.app/",
+          "image": "https://www.preiso.app/assets/preiso-og.png",
+          "description": "Deutsche Preisvergleichs-App für lokale Supermarkt-, Drogerie-, Baumarkt- und Elektronikpreise sowie Online-Shops inklusive Versandkosten nach Postleitzahl.",
+          "areaServed": {
+            "@type": "Country",
+            "name": "Germany"
+          },
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "EUR"
+          },
+          "publisher": { "@id": "https://www.preiso.app/#organization" }
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Was unterscheidet Preiso von reinen Prospekt-Apps?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Klassische Prospekt-Apps zeigen nur wöchentliche Angebotsblätter einzelner Ketten. Preiso vergleicht pro Produkt und Postleitzahl den günstigsten lokalen Filialpreis direkt neben dem günstigsten Online-Gesamtpreis inklusive Versand und berechnet mit dem intelligenten Einkaufszettel den besten Gesamtmarkt."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Wie trainieren Kassenbons die Preise in meiner Region?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Nach dem Einkauf kannst du deinen Kassenbon freiwillig im Scan-Tab fotografieren. Nach deiner Opt-in-Einwilligung erkennt die KI Produktpositionen und Preise und aktualisiert bis zu 20–40 echte Lokalpreise anonym für deine Postleitzahl."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Ist Preiso kostenlos und gibt es Werbetracker?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Preiso ist kostenlos nutzbar und verzichtet komplett auf Werbetracker oder IDFA/ATT-Tracking. Produkt- und Filialdaten liegen auf EU-Servern in Frankfurt am Main."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Welche Märkte und Kategorien deckt Preiso ab?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Preiso löst jede deutsche 5-stellige Postleitzahl dynamisch auf und deckt Supermärkte und Discounter (Lidl, ALDI, REWE, EDEKA, Kaufland, Netto), Drogerien (dm, Rossmann), Baumärkte (OBI, BAUHAUS, HORNBACH, toom), Elektronik (MediaMarkt, SATURN) sowie Online-Shops inkl. Versand ab."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  </script>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -19,6 +136,7 @@
         <a href="#funktionen">Funktionen</a>
         <a href="#radar">Kassenbon-Radar</a>
         <a href="#maerkte">Märkte</a>
+        <a href="#faq">FAQ</a>
         <a href="/kontakt">Kontakt</a>
       </nav>
       <a href="#radar" class="btn btn-primary">So funktioniert’s</a>
@@ -215,6 +333,50 @@
             und dienen ausschließlich der sachlichen Sortiments- und Preiszuordnung. Maßgeblich ist stets
             der Preis an der Kasse bzw. im Checkout des jeweiligen Händlers.
           </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Häufige Fragen zu Preiso</h2>
+          <p>Alles Wichtige zu Preisvergleich, Kassenbon-Radar, Deutschland-Abdeckung und Datenschutz.</p>
+        </div>
+
+        <div class="faq-grid">
+          <details class="faq-item" open>
+            <summary>Was unterscheidet Preiso von reinen Prospekt-Apps?</summary>
+            <p>
+              Prospekt-Apps zeigen nur wöchentliche Angebotsblätter. Preiso vergleicht pro Artikel und PLZ
+              den lokalen Filialpreis direkt neben dem Online-Gesamtpreis inkl. Versand und optimiert ganze
+              Einkaufszettel samt Coupons.
+            </p>
+          </details>
+
+          <details class="faq-item" open>
+            <summary>Wie trainieren Kassenbons die Preise in meiner PLZ?</summary>
+            <p>
+              Fotografierst du freiwillig nach dem Einkauf deinen Kassenbon im Scan-Tab (DSGVO Opt-in),
+              aktualisiert ein einziger Bon bis zu 20–40 echte Lokalpreise anonym für deine Nachbarschaft.
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Ist Preiso kostenlos und datenschutzfreundlich?</summary>
+            <p>
+              Ja. Preiso nutzt keine Werbetracker (kein IDFA/ATT-Tracking), speichert Produkt- und Filialdaten
+              auf EU-Servern in Frankfurt am Main und funktioniert auch ohne GPS per manueller PLZ-Eingabe.
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Funktioniert Preiso in meiner Stadt oder meinem Dorf?</summary>
+            <p>
+              Ja. Preiso unterstützt jede deutsche 5-stellige Postleitzahl und ermittelt naheliegende Märkte
+              von Supermarkt, Drogerie, Baumarkt und Elektronik automatisch nach deinem gewählten Umkreis.
+            </p>
+          </details>
         </div>
       </div>
     </section>

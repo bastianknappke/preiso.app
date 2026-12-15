@@ -1,0 +1,22 @@
+{
+  "name": "Preiso – Lokal & Online Preisvergleich",
+  "short_name": "Preiso",
+  "description": "Vergleiche Supermarkt-, Drogerie-, Baumarkt- und Online-Preise inklusive Versand für deine Postleitzahl.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070d17",
+  "theme_color": "#070d17",
+  "lang": "de-DE",
+  "icons": [
+    {
+      "src": "/assets/preiso-mark.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/preiso-og.png",
+      "sizes": "1024x1024",
+      "type": "image/png"
+    }
+  ]
+}
