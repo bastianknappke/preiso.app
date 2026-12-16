@@ -31,6 +31,7 @@ import {
   type TargetStoreTripSummary,
 } from '@/services/basket-optimizer';
 import { lookupOpenFoodFactsByEan } from '@/services/open-food-facts';
+import type { ProBillingCycle } from '@/services/pro';
 import type {
   BasketEntry,
   CouponDeal,
@@ -95,12 +96,17 @@ interface PreisoContextValue {
   }) => Promise<ScannedReceipt>;
   toggleAlert: (alertId: string) => void;
   upsertAlert: (productId: string, targetPrice: number, channel: PriceAlert['channel']) => void;
+  isPro: boolean;
+  proBillingCycle: ProBillingCycle;
+  activateProPreview: (cycle?: ProBillingCycle) => void;
+  deactivatePro: () => void;
   resetLocalAppData: () => void;
 }
 
 const PreisoContext = createContext<PreisoContextValue | null>(null);
 
 const LOCATION_STORAGE_KEY = 'preiso_location_v1';
+const PRO_STORAGE_KEY = 'preiso_pro_v1';
 
 export function PreisoProvider({ children }: { children: React.ReactNode }) {
   const [postalCode, setPostalCodeState] = useState('10115');
@@ -119,6 +125,8 @@ export function PreisoProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [radiusKm, setRadiusKm] = useState(10);
+  const [isPro, setIsPro] = useState(false);
+  const [proBillingCycle, setProBillingCycle] = useState<ProBillingCycle>('yearly');
   const [targetStore, setTargetStoreState] = useState<string>('Alle');
   const [rematchingStore, setRematchingStore] = useState(false);
   const [products, setProducts] = useState<ProductItem[]>(INITIAL_PRODUCTS);
@@ -215,18 +223,36 @@ export function PreisoProvider({ children }: { children: React.ReactNode }) {
       }
     })();
 
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    void (async () => {
+      try {
+        const proRaw = await AsyncStorage.getItem(PRO_STORAGE_KEY);
+        if (proRaw) {
+          const parsedPro = JSON.parse(proRaw) as {
+            isPro?: boolean;
+            cycle?: ProBillingCycle;
+          };
+          if (!cancelled && typeof parsedPro.isPro === 'boolean') {
+            setIsPro(parsedPro.isPro);
+          }
+          if (!cancelled && (parsedPro.cycle === 'monthly' || parsedPro.cycle === 'yearly')) {
+            setProBillingCycle(parsedPro.cycle);
+          }
+        }
+      } catch {
+        // Ignore storage read failure
+      }
+    })();
 
-  useEffect(() => {
     void (async () => {
       const remoteCoupons = await fetchBackendCoupons();
       if (remoteCoupons && remoteCoupons.length > 0) {
         setCoupons(remoteCoupons);
       }
     })();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const toggleCoupon = (couponId: string) => {
@@ -1000,6 +1026,24 @@ export function PreisoProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const activateProPreview = useCallback((cycle: ProBillingCycle = 'yearly') => {
+    setIsPro(true);
+    setProBillingCycle(cycle);
+    void AsyncStorage.setItem(
+      PRO_STORAGE_KEY,
+      JSON.stringify({ isPro: true, cycle })
+    ).catch(() => {});
+  }, []);
+
+  const deactivatePro = useCallback(() => {
+    setIsPro(false);
+    setRadiusKm((prev) => (prev > 20 ? 20 : prev));
+    void AsyncStorage.setItem(
+      PRO_STORAGE_KEY,
+      JSON.stringify({ isPro: false, cycle: proBillingCycle })
+    ).catch(() => {});
+  }, [proBillingCycle]);
+
   const resetLocalAppData = () => {
     setBasket([]);
     setCustomListItems([]);
@@ -1009,7 +1053,9 @@ export function PreisoProvider({ children }: { children: React.ReactNode }) {
     setTargetStoreState('Alle');
     setPostalCode('10115');
     setRadiusKm(10);
+    setIsPro(false);
     void AsyncStorage.removeItem('preiso_kassenbon_onboarding_v1');
+    void AsyncStorage.removeItem(PRO_STORAGE_KEY);
   };
 
   return (
@@ -1055,6 +1101,10 @@ export function PreisoProvider({ children }: { children: React.ReactNode }) {
         ingestReceiptPhoto,
         toggleAlert,
         upsertAlert,
+        isPro,
+        proBillingCycle,
+        activateProPreview,
+        deactivatePro,
         resetLocalAppData,
       }}>
       {children}

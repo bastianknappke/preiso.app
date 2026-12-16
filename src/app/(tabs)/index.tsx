@@ -28,6 +28,7 @@ import { usePreiso } from '@/context/preiso-store';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchAutoDetectedLocation } from '@/services/api';
 import { filterOffersByScope, formatEuro, getOfferTotalPrice } from '@/services/basket-optimizer';
+import { PRO_RADIUS_OPTIONS, STANDARD_RADIUS_OPTIONS } from '@/services/pro';
 import type { ProductCategory } from '@/types/preiso';
 
 const CATEGORIES: Array<'Alle' | ProductCategory> = [
@@ -40,7 +41,6 @@ const CATEGORIES: Array<'Alle' | ProductCategory> = [
   'Baumarkt',
 ];
 
-const RADIUS_OPTIONS = [5, 10, 20];
 const ONBOARDING_STORAGE_KEY = 'preiso_kassenbon_onboarding_v1';
 
 export default function DiscoverScreen() {
@@ -55,6 +55,7 @@ export default function DiscoverScreen() {
     loadingLocation,
     radiusKm,
     setRadiusKm,
+    isPro,
     products,
     catalogTotalCount,
     loadingMoreProducts,
@@ -268,7 +269,7 @@ export default function DiscoverScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={['top']}>
       <View style={styles.innerWrap}>
         <View style={styles.topHeader}>
-          <PreisoLogo size={isCompact ? 34 : 42} compact={isCompact} />
+          <PreisoLogo size={isCompact ? 34 : 42} compact={isCompact} isPro={isPro} />
 
           <View style={[styles.headerActions, isCompact ? styles.headerActionsCompact : null]}>
             <Pressable
@@ -344,7 +345,7 @@ export default function DiscoverScreen() {
           </View>
 
           <View style={styles.radiusGroup}>
-            {RADIUS_OPTIONS.map((km) => {
+            {(isPro ? PRO_RADIUS_OPTIONS : STANDARD_RADIUS_OPTIONS).map((km) => {
               const active = radiusKm === km;
               return (
                 <Pressable
@@ -366,6 +367,14 @@ export default function DiscoverScreen() {
                 </Pressable>
               );
             })}
+            {!isPro ? (
+              <Pressable
+                onPress={() => router.push('/pro')}
+                style={[styles.proRadiusPill, { backgroundColor: theme.backgroundSelected }]}>
+                <Ionicons name="sparkles" size={11} color={theme.primary} />
+                <Text style={[styles.proRadiusText, { color: theme.primary }]}>Pro 50 km</Text>
+              </Pressable>
+            ) : null}
           </View>
         </View>
 
@@ -766,9 +775,22 @@ const styles = StyleSheet.create({
   },
   radiusGroup: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 4,
-    flexShrink: 0,
+    flexShrink: 1,
+  },
+  proRadiusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  proRadiusText: {
+    fontSize: 11,
+    fontWeight: '800',
   },
   radiusChip: {
     paddingHorizontal: 8,

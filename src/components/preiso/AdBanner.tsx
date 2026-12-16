@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
+import { usePreiso } from '@/context/preiso-store';
 import { useTheme } from '@/hooks/use-theme';
 import {
   getAdConsentState,
@@ -14,6 +15,7 @@ export interface AdBannerProps {
 
 export function AdBanner(_props: AdBannerProps) {
   const theme = useTheme();
+  const { isPro } = usePreiso();
   const [consentState, setConsentState] = useState(getAdConsentState);
   const [adLoaded, setAdLoaded] = useState(false);
   const [adFailed, setAdFailed] = useState(false);
@@ -22,7 +24,7 @@ export function AdBanner(_props: AdBannerProps) {
     return subscribeAdConsentState(setConsentState);
   }, []);
 
-  if (Platform.OS !== 'ios' && Platform.OS !== 'android') {
+  if (isPro || (Platform.OS !== 'ios' && Platform.OS !== 'android')) {
     return null;
   }
 

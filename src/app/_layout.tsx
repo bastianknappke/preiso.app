@@ -24,6 +24,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="product/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="legal" options={{ headerShown: false }} />
+          <Stack.Screen name="pro" options={{ headerShown: false }} />
         </Stack>
       </ThemeProvider>
     </PreisoProvider>

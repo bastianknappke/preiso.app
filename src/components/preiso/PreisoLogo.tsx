@@ -7,9 +7,15 @@ interface PreisoLogoProps {
   size?: number;
   showSubtitle?: boolean;
   compact?: boolean;
+  isPro?: boolean;
 }
 
-export function PreisoLogo({ size = 42, showSubtitle = true, compact = false }: PreisoLogoProps) {
+export function PreisoLogo({
+  size = 42,
+  showSubtitle = true,
+  compact = false,
+  isPro = false,
+}: PreisoLogoProps) {
   const theme = useTheme();
 
   return (
@@ -35,7 +41,13 @@ export function PreisoLogo({ size = 42, showSubtitle = true, compact = false }: 
           <Text style={[styles.wordmark, compact ? styles.wordmarkCompact : null, { color: theme.text }]}>
             Preiso
           </Text>
-          <View style={[styles.pulseDot, { backgroundColor: theme.primary }]} />
+          {isPro ? (
+            <View style={[styles.proPill, { backgroundColor: theme.primary }]}>
+              <Text style={[styles.proPillText, { color: theme.primaryText }]}>PRO</Text>
+            </View>
+          ) : (
+            <View style={[styles.pulseDot, { backgroundColor: theme.primary }]} />
+          )}
         </View>
         {showSubtitle ? (
           <Text
@@ -96,6 +108,17 @@ const styles = StyleSheet.create({
     height: 7,
     borderRadius: 4,
     marginTop: 5,
+  },
+  proPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 999,
+    marginTop: 1,
+  },
+  proPillText: {
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.4,
   },
   subtitle: {
     fontSize: 12,

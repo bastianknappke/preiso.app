@@ -22,6 +22,7 @@ export default function AlertsAndReceiptsScreen() {
     couponSavings,
     basketOptimization,
     radiusKm,
+    isPro,
     addToBasket,
     toggleAlert,
     toggleCoupon,
@@ -108,6 +109,33 @@ export default function AlertsAndReceiptsScreen() {
             Monatsziel {formatEuro(monthlyGoal)}: {goalPct} % erreicht · Bons {formatEuro(totalSavingsPotential)} + Zettel/Coupons {formatEuro(basketMonthlySavings)}
           </Text>
         </View>
+
+        <Pressable
+          onPress={() => router.push('/pro')}
+          style={[
+            styles.proBanner,
+            {
+              backgroundColor: isPro ? theme.backgroundSelected : theme.backgroundElement,
+              borderColor: isPro ? theme.primary : theme.border,
+            },
+          ]}>
+          <View style={styles.proBannerLeft}>
+            <View style={[styles.proIconCircle, { backgroundColor: theme.backgroundSelected }]}>
+              <Ionicons name="sparkles" size={16} color={theme.primary} />
+            </View>
+            <View style={styles.proBannerTextWrap}>
+              <Text style={[styles.proBannerTitle, { color: theme.text }]}>
+                {isPro ? '✓ Preiso Pro ist aktiv' : 'Preiso Pro · Werbefrei & 50 km Radar'}
+              </Text>
+              <Text style={[styles.proBannerSub, { color: theme.textSecondary }]}>
+                {isPro
+                  ? 'Werbung ausgeblendet & erweiterter Umkreis freigeschaltet'
+                  : 'Kostenlose Pro-Vorschau ansehen & testen →'}
+              </Text>
+            </View>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
+        </Pressable>
 
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>
@@ -532,5 +560,42 @@ const styles = StyleSheet.create({
   legalFooterText: {
     fontSize: 11,
     lineHeight: 16,
+  },
+  proBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  proBannerLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minWidth: 0,
+  },
+  proIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  proBannerTextWrap: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  proBannerTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  proBannerSub: {
+    fontSize: 12,
   },
 });
