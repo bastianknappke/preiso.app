@@ -1,7 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
+import { ScreenHeader } from '@/components/preiso/ScreenHeader';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePreiso } from '@/context/preiso-store';
 import { useTheme } from '@/hooks/use-theme';
@@ -14,6 +23,8 @@ import {
 type LegalTab = 'impressum' | 'datenschutz' | 'transparenz' | 'nutzung';
 
 export default function LegalScreen() {
+  const { width } = useWindowDimensions();
+  const isCompact = width < 440;
   const theme = useTheme();
   const { resetLocalAppData } = usePreiso();
   const [tab, setTab] = useState<LegalTab>('impressum');
@@ -34,41 +45,48 @@ export default function LegalScreen() {
   };
 
   return (
-    <ScrollView
-      style={[styles.scroll, { backgroundColor: theme.background }]}
-      contentContainerStyle={styles.scrollContent}>
-      <View style={styles.innerWrap}>
-        <View
-          style={[
-            styles.tabSwitch,
-            { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-          ]}>
-          {(
-            [
-              { key: 'impressum', label: 'Impressum' },
-              { key: 'datenschutz', label: 'Datenschutz' },
-              { key: 'transparenz', label: 'PAngV & KI' },
-              { key: 'nutzung', label: 'Nutzung' },
-            ] as const
-          ).map((item) => {
-            const active = tab === item.key;
-            return (
-              <Pressable
-                key={item.key}
-                onPress={() => setTab(item.key)}
-                style={[styles.tabBtn, active ? { backgroundColor: theme.primary } : null]}>
-                <Text
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
+      <ScreenHeader title="Rechtliches & Infos" />
+      <ScrollView
+        style={[styles.scroll, { backgroundColor: theme.background }]}
+        contentContainerStyle={styles.scrollContent}>
+        <View style={styles.innerWrap}>
+          <View
+            style={[
+              styles.tabSwitch,
+              isCompact ? styles.tabSwitchWrap : null,
+              { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+            ]}>
+            {(
+              [
+                { key: 'impressum', label: 'Impressum' },
+                { key: 'datenschutz', label: 'Datenschutz' },
+                { key: 'transparenz', label: 'PAngV & KI' },
+                { key: 'nutzung', label: 'Nutzung' },
+              ] as const
+            ).map((item) => {
+              const active = tab === item.key;
+              return (
+                <Pressable
+                  key={item.key}
+                  onPress={() => setTab(item.key)}
                   style={[
-                    styles.tabBtnText,
-                    { color: active ? theme.primaryText : theme.text },
-                  ]}
-                  numberOfLines={1}>
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+                    styles.tabBtn,
+                    isCompact ? styles.tabBtnGrid : null,
+                    active ? { backgroundColor: theme.primary } : null,
+                  ]}>
+                  <Text
+                    style={[
+                      styles.tabBtnText,
+                      { color: active ? theme.primaryText : theme.text },
+                    ]}
+                    numberOfLines={1}>
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
         {tab === 'impressum' ? (
           <View
@@ -305,19 +323,23 @@ export default function LegalScreen() {
             </Text>
           </View>
         ) : null}
-      </View>
-    </ScrollView>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
   scroll: {
     flex: 1,
   },
   scrollContent: {
     alignItems: 'center',
     padding: Spacing.three,
-    paddingBottom: 36,
+    paddingBottom: 40,
   },
   innerWrap: {
     width: '100%',
@@ -331,15 +353,24 @@ const styles = StyleSheet.create({
     padding: 4,
     gap: 4,
   },
+  tabSwitchWrap: {
+    flexWrap: 'wrap',
+  },
   tabBtn: {
     flex: 1,
     paddingVertical: 10,
-    paddingHorizontal: 4,
+    paddingHorizontal: 8,
     borderRadius: 10,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabBtnGrid: {
+    flex: 0,
+    flexBasis: '48.8%',
+    flexGrow: 1,
   },
   tabBtnText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
   },
   card: {

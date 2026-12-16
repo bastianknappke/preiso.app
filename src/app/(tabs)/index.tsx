@@ -13,6 +13,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -41,6 +42,8 @@ const RADIUS_OPTIONS = [5, 10, 20];
 const ONBOARDING_STORAGE_KEY = 'preiso_kassenbon_onboarding_v1';
 
 export default function DiscoverScreen() {
+  const { width } = useWindowDimensions();
+  const isCompact = width < 430;
   const theme = useTheme();
   const router = useRouter();
   const {
@@ -246,17 +249,18 @@ export default function DiscoverScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={['top']}>
       <View style={styles.innerWrap}>
         <View style={styles.topHeader}>
-          <PreisoLogo />
+          <PreisoLogo size={isCompact ? 34 : 42} compact={isCompact} />
 
-          <View style={styles.headerActions}>
+          <View style={[styles.headerActions, isCompact ? styles.headerActionsCompact : null]}>
             <Pressable
               onPress={() => setShowOnboarding(true)}
               accessibilityLabel="Wie Preiso funktioniert"
               style={[
                 styles.legalBtn,
+                isCompact ? styles.legalBtnCompact : null,
                 { backgroundColor: theme.backgroundElement, borderColor: theme.border },
               ]}>
-              <Ionicons name="help-circle-outline" size={18} color={theme.text} />
+              <Ionicons name="help-circle-outline" size={isCompact ? 17 : 18} color={theme.text} />
             </Pressable>
 
             <Pressable
@@ -264,15 +268,20 @@ export default function DiscoverScreen() {
               accessibilityLabel="Rechtliches und Datenschutz"
               style={[
                 styles.legalBtn,
+                isCompact ? styles.legalBtnCompact : null,
                 { backgroundColor: theme.backgroundElement, borderColor: theme.border },
               ]}>
-              <Ionicons name="shield-checkmark-outline" size={18} color={theme.text} />
+              <Ionicons name="shield-checkmark-outline" size={isCompact ? 17 : 18} color={theme.text} />
             </Pressable>
 
             <Pressable
               onPress={() => router.push('/scan')}
-              style={[styles.scanShortcut, { backgroundColor: theme.primary }]}>
-              <Ionicons name="barcode-outline" size={18} color={theme.primaryText} />
+              style={[
+                styles.scanShortcut,
+                isCompact ? styles.scanShortcutCompact : null,
+                { backgroundColor: theme.primary },
+              ]}>
+              <Ionicons name="barcode-outline" size={16} color={theme.primaryText} />
               <Text style={[styles.scanShortcutText, { color: theme.primaryText }]}>Scan</Text>
             </Pressable>
           </View>
@@ -283,35 +292,37 @@ export default function DiscoverScreen() {
             styles.locationBar,
             { backgroundColor: theme.backgroundElement, borderColor: theme.border },
           ]}>
-          <Ionicons name="location-outline" size={18} color={theme.primary} />
-          <Text style={[styles.plzPrefix, { color: theme.textSecondary }]}>PLZ</Text>
-          <TextInput
-            value={postalCode}
-            onChangeText={(txt) => setPostalCode(txt.replace(/\D/g, '').slice(0, 5))}
-            keyboardType="number-pad"
-            maxLength={5}
-            style={[styles.plzInput, { color: theme.text }]}
-            accessibilityLabel="Postleitzahl"
-          />
-          {loadingLocation ? (
-            <ActivityIndicator size="small" color={theme.primary} />
-          ) : (
-            <Text style={[styles.cityLabel, { color: theme.textSecondary }]} numberOfLines={1}>
-              {cityName}
-            </Text>
-          )}
-          <Pressable
-            onPress={handleLocateMe}
-            style={[styles.gpsPill, { backgroundColor: theme.backgroundSelected }]}>
-            {locating ? (
+          <View style={styles.locationLeft}>
+            <Ionicons name="location-outline" size={17} color={theme.primary} />
+            <Text style={[styles.plzPrefix, { color: theme.textSecondary }]}>PLZ</Text>
+            <TextInput
+              value={postalCode}
+              onChangeText={(txt) => setPostalCode(txt.replace(/\D/g, '').slice(0, 5))}
+              keyboardType="number-pad"
+              maxLength={5}
+              style={[styles.plzInput, { color: theme.text }]}
+              accessibilityLabel="Postleitzahl"
+            />
+            {loadingLocation ? (
               <ActivityIndicator size="small" color={theme.primary} />
             ) : (
-              <>
-                <Ionicons name="navigate-outline" size={14} color={theme.primary} />
-                <Text style={[styles.gpsText, { color: theme.primary }]}>GPS</Text>
-              </>
+              <Text style={[styles.cityLabel, { color: theme.textSecondary }]} numberOfLines={1}>
+                {cityName}
+              </Text>
             )}
-          </Pressable>
+            <Pressable
+              onPress={handleLocateMe}
+              style={[styles.gpsPill, { backgroundColor: theme.backgroundSelected }]}>
+              {locating ? (
+                <ActivityIndicator size="small" color={theme.primary} />
+              ) : (
+                <>
+                  <Ionicons name="navigate-outline" size={14} color={theme.primary} />
+                  <Text style={[styles.gpsText, { color: theme.primary }]}>GPS</Text>
+                </>
+              )}
+            </Pressable>
+          </View>
 
           <View style={styles.radiusGroup}>
             {RADIUS_OPTIONS.map((km) => {
@@ -349,7 +360,7 @@ export default function DiscoverScreen() {
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={handleEanSearchIfNumeric}
-            placeholder="Produkt, Marke oder EAN-Barcode suchen..."
+            placeholder="Produkt, Marke oder EAN..."
             placeholderTextColor={theme.textSecondary}
             style={[styles.searchInput, { color: theme.text }]}
             returnKeyType="search"
@@ -636,6 +647,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
   logoTitle: {
     fontSize: 28,
@@ -649,15 +661,24 @@ const styles = StyleSheet.create({
   scanShortcut: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    gap: 5,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
     borderRadius: 999,
+    flexShrink: 0,
+  },
+  scanShortcutCompact: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 0,
+  },
+  headerActionsCompact: {
+    gap: 5,
   },
   legalBtn: {
     width: 38,
@@ -666,19 +687,34 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
+  },
+  legalBtnCompact: {
+    width: 34,
+    height: 34,
   },
   scanShortcutText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
   },
   locationBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
+    justifyContent: 'space-between',
     borderRadius: 14,
     borderWidth: 1,
     paddingHorizontal: 10,
     paddingVertical: 8,
+    rowGap: 6,
+    columnGap: 6,
+  },
+  locationLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
+    flexShrink: 1,
+    minWidth: 0,
   },
   plzPrefix: {
     fontSize: 12,
@@ -687,13 +723,14 @@ const styles = StyleSheet.create({
   plzInput: {
     fontSize: 14,
     fontWeight: '700',
-    minWidth: 48,
+    width: 50,
     paddingVertical: 2,
   },
   cityLabel: {
     fontSize: 12,
     fontWeight: '600',
-    maxWidth: 96,
+    flexShrink: 1,
+    maxWidth: 110,
   },
   gpsPill: {
     flexDirection: 'row',
@@ -702,6 +739,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 999,
+    flexShrink: 0,
   },
   gpsText: {
     fontSize: 12,
@@ -709,8 +747,9 @@ const styles = StyleSheet.create({
   },
   radiusGroup: {
     flexDirection: 'row',
-    marginLeft: 'auto',
+    alignItems: 'center',
     gap: 4,
+    flexShrink: 0,
   },
   radiusChip: {
     paddingHorizontal: 8,

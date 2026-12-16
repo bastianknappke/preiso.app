@@ -6,13 +6,14 @@ import { useTheme } from '@/hooks/use-theme';
 interface PreisoLogoProps {
   size?: number;
   showSubtitle?: boolean;
+  compact?: boolean;
 }
 
-export function PreisoLogo({ size = 42, showSubtitle = true }: PreisoLogoProps) {
+export function PreisoLogo({ size = 42, showSubtitle = true, compact = false }: PreisoLogoProps) {
   const theme = useTheme();
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, compact ? styles.rowCompact : null]}>
       <View
         style={[
           styles.iconFrame,
@@ -31,12 +32,17 @@ export function PreisoLogo({ size = 42, showSubtitle = true }: PreisoLogoProps) 
       </View>
       <View style={styles.textWrap}>
         <View style={styles.wordmarkRow}>
-          <Text style={[styles.wordmark, { color: theme.text }]}>Preiso</Text>
+          <Text style={[styles.wordmark, compact ? styles.wordmarkCompact : null, { color: theme.text }]}>
+            Preiso
+          </Text>
           <View style={[styles.pulseDot, { backgroundColor: theme.primary }]} />
         </View>
         {showSubtitle ? (
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-            Lokal vor Ort & Online inkl. Versand
+          <Text
+            style={[styles.subtitle, compact ? styles.subtitleCompact : null, { color: theme.textSecondary }]}
+            numberOfLines={1}
+            ellipsizeMode="tail">
+            {compact ? 'Lokal & Online' : 'Lokal vor Ort & Online inkl. Versand'}
           </Text>
         ) : null}
       </View>
@@ -46,11 +52,18 @@ export function PreisoLogo({ size = 42, showSubtitle = true }: PreisoLogoProps) 
 
 const styles = StyleSheet.create({
   row: {
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
   },
+  rowCompact: {
+    gap: 8,
+  },
   iconFrame: {
+    flexShrink: 0,
     borderWidth: 1,
     overflow: 'hidden',
     backgroundColor: '#0B1220',
@@ -61,6 +74,8 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   textWrap: {
+    flex: 1,
+    minWidth: 0,
     gap: 1,
   },
   wordmarkRow: {
@@ -73,6 +88,9 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: -0.7,
   },
+  wordmarkCompact: {
+    fontSize: 21,
+  },
   pulseDot: {
     width: 7,
     height: 7,
@@ -82,5 +100,8 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 12,
     fontWeight: '500',
+  },
+  subtitleCompact: {
+    fontSize: 11,
   },
 });

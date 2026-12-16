@@ -66,7 +66,7 @@ export function ProductCard({
           <Text style={[styles.nameText, { color: theme.text }]} numberOfLines={2}>
             {product.name}
           </Text>
-          <Text style={[styles.metaText, { color: theme.textSecondary }]}>
+          <Text style={[styles.metaText, { color: theme.textSecondary }]} numberOfLines={1}>
             {product.packageSize} · EAN {product.ean}
           </Text>
           {savingsLabel ? (
@@ -221,6 +221,7 @@ const styles = StyleSheet.create({
   },
   titleBlock: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   thumb: {
@@ -260,12 +261,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
     borderRadius: 999,
+    flexShrink: 0,
   },
   basketBtnText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
   compareGrid: {
@@ -274,6 +276,7 @@ const styles = StyleSheet.create({
   },
   priceBox: {
     flex: 1,
+    minWidth: 0,
     borderRadius: 12,
     borderWidth: 1.5,
     padding: 10,

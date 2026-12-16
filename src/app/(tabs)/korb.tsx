@@ -481,8 +481,8 @@ export default function ShoppingListScreen() {
                 onSubmitEditing={() => void handleSmartSubmit()}
                 placeholder={
                   targetStore === 'Alle'
-                    ? 'z. B. 2x Spezi, Nutella, 3x Skyr, Brötchen...'
-                    : `z. B. 2x Spezi, Nutella, 3x Skyr, Brötchen für ${targetStore}...`
+                    ? 'z. B. 2x Spezi, Milch...'
+                    : `z. B. Spezi für ${targetStore}...`
                 }
                 placeholderTextColor={theme.textSecondary}
                 style={[
@@ -661,14 +661,25 @@ export default function ShoppingListScreen() {
                               textDecorationLine: checked ? 'line-through' : 'none',
                             },
                           ]}
-                          numberOfLines={1}>
+                          numberOfLines={2}>
                           {product.brand && product.brand !== 'Unbekannt'
                             ? `${product.brand} · ${product.name}`
                             : product.name}
                         </Text>
+                      </Pressable>
+                    </View>
+
+                    <View style={styles.itemBottomRow}>
+                      <Pressable
+                        onPress={() =>
+                          shoppingMode
+                            ? toggleBasketChecked(product.id)
+                            : router.push(`/product/${product.id}`)
+                        }
+                        style={styles.itemMetaWrap}>
                         {targetStore !== 'Alle' ? (
                           storeOffer ? (
-                            <Text style={[styles.itemMeta, { color: theme.primary }]} numberOfLines={1}>
+                            <Text style={[styles.itemMeta, { color: theme.primary }]} numberOfLines={2}>
                               ✓ Bei {targetStore}: {formatEuro(getOfferTotalPrice(storeOffer))} ·{' '}
                               {product.packageSize}
                               {best &&
@@ -683,7 +694,7 @@ export default function ShoppingListScreen() {
                                 styles.itemMeta,
                                 { color: isStoreBrand ? theme.primary : theme.textSecondary },
                               ]}
-                              numberOfLines={1}>
+                              numberOfLines={2}>
                               {isStoreBrand
                                 ? `✓ ${targetStore}-Produkt (${product.packageSize}) · Preis vor Ort`
                                 : best
@@ -692,7 +703,7 @@ export default function ShoppingListScreen() {
                             </Text>
                           )
                         ) : (
-                          <Text style={[styles.itemMeta, { color: theme.textSecondary }]} numberOfLines={1}>
+                          <Text style={[styles.itemMeta, { color: theme.textSecondary }]} numberOfLines={2}>
                             {product.category} · {product.packageSize}
                             {best
                               ? ` · ab ${formatEuro(getOfferTotalPrice(best))} (${best.storeName})`
@@ -1166,6 +1177,7 @@ const styles = StyleSheet.create({
   },
   smartInput: {
     flex: 1,
+    minWidth: 0,
     borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: 12,
@@ -1297,19 +1309,34 @@ const styles = StyleSheet.create({
   },
   itemLeft: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
+  },
+  itemBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingLeft: 32,
+  },
+  itemMetaWrap: {
+    flex: 1,
+    minWidth: 0,
   },
   itemName: {
     fontSize: 15,
     fontWeight: '700',
+    lineHeight: 20,
   },
   itemMeta: {
     fontSize: 12,
+    lineHeight: 16,
   },
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 0,
   },
   stepBtn: {
     width: 28,

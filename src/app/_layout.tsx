@@ -20,22 +20,10 @@ export default function RootLayout() {
   return (
     <PreisoProvider>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Stack>
+        <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen
-            name="product/[id]"
-            options={{
-              title: 'Preisvergleich',
-              headerBackTitle: 'Zurück',
-            }}
-          />
-          <Stack.Screen
-            name="legal"
-            options={{
-              title: 'Rechtliches & Lizenzen',
-              headerBackTitle: 'Zurück',
-            }}
-          />
+          <Stack.Screen name="product/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="legal" options={{ headerShown: false }} />
         </Stack>
       </ThemeProvider>
     </PreisoProvider>

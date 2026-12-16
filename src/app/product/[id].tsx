@@ -1,9 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { OfferBadge } from '@/components/preiso/OfferBadge';
+import { ScreenHeader } from '@/components/preiso/ScreenHeader';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePreiso } from '@/context/preiso-store';
 import { useTheme } from '@/hooks/use-theme';
@@ -18,8 +29,16 @@ export default function ProductDetailScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { products, radiusKm, basket, addToBasket, reportCommunityPrice, upsertAlert } =
-    usePreiso();
+  const {
+    products,
+    loadingLocation,
+    radiusKm,
+    basket,
+    addToBasket,
+    reportCommunityPrice,
+    upsertAlert,
+    findOrFetchProductByEan,
+  } = usePreiso();
 
   const product = useMemo(() => products.find((p) => p.id === id), [products, id]);
   const basketQty = useMemo(
@@ -31,11 +50,47 @@ export default function ProductDetailScreen() {
   const [reportStore, setReportStore] = useState('Lidl');
   const [reportPrice, setReportPrice] = useState('');
   const [alertPriceInput, setAlertPriceInput] = useState('');
+  const [resolvingDeepLink, setResolvingDeepLink] = useState(false);
+
+  useEffect(() => {
+    if (product || loadingLocation || !id) return;
+    const maybeEan = id.replace(/^(off-|op-|feed-)/, '').replace(/\D/g, '');
+    if (maybeEan.length < 8) return;
+    let cancelled = false;
+    setResolvingDeepLink(true);
+    void findOrFetchProductByEan(maybeEan).finally(() => {
+      if (!cancelled) setResolvingDeepLink(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [product, loadingLocation, id, findOrFetchProductByEan]);
 
   if (!product) {
     return (
-      <View style={[styles.centered, { backgroundColor: theme.background }]}>
-        <Text style={[styles.emptyTitle, { color: theme.text }]}>Produkt nicht gefunden</Text>
+      <View style={[styles.screen, { backgroundColor: theme.background }]}>
+        <ScreenHeader title="Preisvergleich" />
+        <View style={[styles.centered, { backgroundColor: theme.background }]}>
+          {loadingLocation || resolvingDeepLink ? (
+            <>
+              <ActivityIndicator size="small" color={theme.primary} />
+              <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+                Lade Produktdaten &amp; Preise...
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>Produkt nicht gefunden</Text>
+              <Pressable
+                onPress={() => router.replace('/')}
+                style={[styles.primaryBtn, { backgroundColor: theme.primary }]}>
+                <Text style={[styles.primaryBtnText, { color: theme.primaryText }]}>
+                  Zurück zur Übersicht
+                </Text>
+              </Pressable>
+            </>
+          )}
+        </View>
       </View>
     );
   }
@@ -87,9 +142,11 @@ export default function ProductDetailScreen() {
   };
 
   return (
-    <ScrollView
-      style={[styles.scroll, { backgroundColor: theme.background }]}
-      contentContainerStyle={styles.scrollContent}>
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
+      <ScreenHeader title="Preisvergleich" />
+      <ScrollView
+        style={[styles.scroll, { backgroundColor: theme.background }]}
+        contentContainerStyle={styles.scrollContent}>
       <View style={styles.innerWrap}>
         <View
           style={[
@@ -279,7 +336,7 @@ export default function ProductDetailScreen() {
               onChangeText={setAlertPriceInput}
               placeholder={
                 bestTotal
-                  ? `Zielpreis (z. B. ${formatEuro(Number((bestTotal * 0.9).toFixed(2)))})`
+                  ? `z. B. ${formatEuro(Number((bestTotal * 0.9).toFixed(2)))}`
                   : 'Zielpreis (€)'
               }
               placeholderTextColor={theme.textSecondary}
@@ -306,17 +363,21 @@ export default function ProductDetailScreen() {
         </Pressable>
       </View>
     </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
   scroll: {
     flex: 1,
   },
   scrollContent: {
     alignItems: 'center',
     padding: Spacing.three,
-    paddingBottom: 36,
+    paddingBottom: 40,
   },
   innerWrap: {
     width: '100%',
@@ -327,10 +388,15 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    padding: Spacing.three,
+    gap: 12,
   },
   emptyTitle: {
     fontSize: 17,
     fontWeight: '700',
+  },
+  emptySubtitle: {
+    fontSize: 13,
   },
   headerCard: {
     borderRadius: 16,
@@ -446,11 +512,13 @@ const styles = StyleSheet.create({
   },
   formRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     alignItems: 'center',
   },
   input: {
     flex: 1,
+    minWidth: 115,
     borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 10,
@@ -458,7 +526,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   priceInput: {
-    width: 92,
+    width: 82,
+    minWidth: 74,
     borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 10,
@@ -466,9 +535,10 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   smallBtn: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 13,
     paddingVertical: 10,
     borderRadius: 10,
+    flexShrink: 0,
   },
   smallBtnText: {
     fontSize: 13,
