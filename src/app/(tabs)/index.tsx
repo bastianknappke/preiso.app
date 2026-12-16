@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -25,6 +26,7 @@ import { WelcomeOnboardingModal } from '@/components/preiso/WelcomeOnboardingMod
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePreiso } from '@/context/preiso-store';
 import { useTheme } from '@/hooks/use-theme';
+import { fetchAutoDetectedLocation } from '@/services/api';
 import { filterOffersByScope, formatEuro, getOfferTotalPrice } from '@/services/basket-optimizer';
 import type { ProductCategory } from '@/types/preiso';
 
@@ -204,27 +206,44 @@ export default function DiscoverScreen() {
   const handleLocateMe = async () => {
     setLocating(true);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert(
-          'Standort nicht freigegeben',
-          'Du kannst deine Postleitzahl auch direkt oben antippen und ändern.'
-        );
-        return;
+      let coords: { lat: number; lng: number } | undefined;
+
+      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.geolocation) {
+        coords = await new Promise<{ lat: number; lng: number }>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+            reject,
+            { enableHighAccuracy: false, timeout: 7000 }
+          );
+        });
+      } else {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert(
+            'Standort nicht freigegeben',
+            'Du kannst deine Postleitzahl auch direkt oben antippen und ändern.'
+          );
+          return;
+        }
+        const pos = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       }
-      const pos = await Location.getCurrentPositionAsync({});
-      const geocoded = await Location.reverseGeocodeAsync({
-        latitude: pos.coords.latitude,
-        longitude: pos.coords.longitude,
-      });
-      const detectedPlz = geocoded[0]?.postalCode;
-      if (detectedPlz) {
-        setPostalCode(detectedPlz);
+
+      const detected = await fetchAutoDetectedLocation(coords);
+      if (detected?.postalCode) {
+        setPostalCode(detected.postalCode);
       } else {
         Alert.alert('Standort erkannt', 'Postleitzahl konnte nicht eindeutig ermittelt werden.');
       }
     } catch {
-      Alert.alert('Hinweis', 'Standortabfrage im Simulator/Web nicht verfügbar.');
+      const ipFallback = await fetchAutoDetectedLocation();
+      if (ipFallback?.postalCode) {
+        setPostalCode(ipFallback.postalCode);
+      } else if (Platform.OS !== 'web') {
+        Alert.alert('Hinweis', 'Standort konnte gerade nicht automatisch ermittelt werden.');
+      }
     } finally {
       setLocating(false);
     }

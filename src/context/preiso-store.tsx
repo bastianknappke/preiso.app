@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Location from 'expo-location';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 
 import {
   INITIAL_ALERTS,
@@ -9,6 +11,7 @@ import {
   INITIAL_RECEIPTS,
 } from '@/data/catalog';
 import {
+  fetchAutoDetectedLocation,
   fetchBackendCoupons,
   fetchBackendProducts,
   fetchBackendProductsWithLocation,
@@ -97,9 +100,23 @@ interface PreisoContextValue {
 
 const PreisoContext = createContext<PreisoContextValue | null>(null);
 
+const LOCATION_STORAGE_KEY = 'preiso_location_v1';
+
 export function PreisoProvider({ children }: { children: React.ReactNode }) {
-  const [postalCode, setPostalCode] = useState('10115');
+  const [postalCode, setPostalCodeState] = useState('10115');
   const [cityName, setCityName] = useState('Berlin');
+  const hasManualLocationRef = useRef(false);
+  const setPostalCode = useCallback((nextPlz: string, isManual = true) => {
+    const clean = nextPlz.replace(/\D/g, '').slice(0, 5);
+    if (isManual && clean.length === 5) {
+      hasManualLocationRef.current = true;
+      void AsyncStorage.setItem(
+        LOCATION_STORAGE_KEY,
+        JSON.stringify({ postalCode: clean, manual: true })
+      ).catch(() => {});
+    }
+    setPostalCodeState(nextPlz);
+  }, []);
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [radiusKm, setRadiusKm] = useState(10);
   const [targetStore, setTargetStoreState] = useState<string>('Alle');
@@ -142,6 +159,66 @@ export function PreisoProvider({ children }: { children: React.ReactNode }) {
       ),
     [basket, products, radiusKm, targetStore, coupons, enabledCouponIds]
   );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const storedRaw = await AsyncStorage.getItem(LOCATION_STORAGE_KEY);
+        if (storedRaw) {
+          const parsed = JSON.parse(storedRaw) as {
+            postalCode?: string;
+            cityName?: string;
+            manual?: boolean;
+          };
+          if (parsed.postalCode && /^\d{5}$/.test(parsed.postalCode)) {
+            if (!cancelled) {
+              hasManualLocationRef.current = Boolean(parsed.manual);
+              setPostalCodeState(parsed.postalCode);
+              if (parsed.cityName) setCityName(parsed.cityName);
+            }
+            if (parsed.manual) return;
+          }
+        }
+      } catch {
+        // Ignore storage read failure
+      }
+
+      // Auto-detect current location on launch (Native GPS when granted, otherwise backend IP/Geo fallback)
+      let coords: { lat: number; lng: number } | undefined;
+      if (Platform.OS !== 'web') {
+        try {
+          let perm = await Location.getForegroundPermissionsAsync();
+          if (perm.status === 'undetermined') {
+            perm = await Location.requestForegroundPermissionsAsync();
+          }
+          if (perm.status === 'granted') {
+            const pos = await Location.getCurrentPositionAsync({
+              accuracy: Location.Accuracy.Balanced,
+            });
+            coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          }
+        } catch {
+          // Fall back to server IP geo detection
+        }
+      }
+
+      const detected = await fetchAutoDetectedLocation(coords);
+      if (!cancelled && detected && !hasManualLocationRef.current) {
+        setPostalCodeState(detected.postalCode);
+        setCityName(detected.city);
+        void AsyncStorage.setItem(
+          LOCATION_STORAGE_KEY,
+          JSON.stringify({ postalCode: detected.postalCode, cityName: detected.city, manual: false })
+        ).catch(() => {});
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -808,6 +885,28 @@ export function PreisoProvider({ children }: { children: React.ReactNode }) {
       if (backendResult.receipt) {
         const enriched: ScannedReceipt = { ...backendResult.receipt, imageUri };
         setReceipts((prev) => [enriched, ...prev]);
+
+        // Immediately merge newly scanned/updated receipt products to the front of the live catalog
+        if (backendResult.addedProducts && backendResult.addedProducts.length > 0) {
+          setProducts((prev) => {
+            const addedByEan = new Map(backendResult.addedProducts!.map((p) => [p.ean, p]));
+            const filtered = prev.filter((p) => !addedByEan.has(p.ean));
+            return [...backendResult.addedProducts!, ...filtered];
+          });
+        }
+
+        // If user hasn't locked a manual PLZ and receipt detected a German PLZ, switch to receipt region
+        if (
+          backendResult.postalCode &&
+          /^\d{5}$/.test(backendResult.postalCode) &&
+          !hasManualLocationRef.current &&
+          backendResult.postalCode !== postalCode
+        ) {
+          setPostalCodeState(backendResult.postalCode);
+          if (backendResult.city) {
+            setCityName(backendResult.city);
+          }
+        }
         return enriched;
       }
       if (!backendResult.offline) {

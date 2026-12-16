@@ -451,6 +451,9 @@ async function enrichProductsWithOffers(
   for (const row of offersResult.rows) {
     const pid = row.product_id as string;
     const chainKey = `${pid}::${String(row.chain || row.store_name).toLowerCase()}`;
+    if (seenChainPerProduct.has(chainKey)) {
+      continue;
+    }
     seenChainPerProduct.add(chainKey);
     const list = offersByProduct.get(pid) ?? [];
     const distKm = row.distance_km === null ? null : Number(row.distance_km);
@@ -621,6 +624,81 @@ app.get('/api/location', async (c) => {
   const pool = getPool();
   const location = await resolveGermanPostalCode(pool, plz);
   return c.json({ location });
+});
+
+app.get('/api/location/auto', async (c) => {
+  if (!hasDatabase()) {
+    return c.json({ location: null });
+  }
+  const pool = getPool();
+
+  const headerCountry = (c.req.header('x-vercel-ip-country') ?? '').toUpperCase().trim();
+  const headerPlz = (c.req.header('x-vercel-ip-postal-code') ?? '').replace(/\D/g, '').slice(0, 5);
+  const queryLat = Number(c.req.query('lat'));
+  const queryLng = Number(c.req.query('lng'));
+  const headerLat = Number(c.req.header('x-vercel-ip-latitude'));
+  const headerLng = Number(c.req.header('x-vercel-ip-longitude'));
+
+  const lat = Number.isFinite(queryLat) && queryLat !== 0 ? queryLat : headerLat;
+  const lng = Number.isFinite(queryLng) && queryLng !== 0 ? queryLng : headerLng;
+
+  // 1. Direct GPS or reverse lookup when coordinates are provided
+  if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= 47 && lat <= 55.5 && lng >= 5.5 && lng <= 15.5) {
+    const nearest = await pool.query(
+      `SELECT postal_code, city, lat, lng,
+              ST_Distance(location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography) AS dist_m
+       FROM postal_codes
+       WHERE location IS NOT NULL
+       ORDER BY location <-> ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography
+       LIMIT 1`,
+      [lat, lng]
+    );
+    if (nearest.rows[0] && Number(nearest.rows[0].dist_m) <= 18_000) {
+      return c.json({
+        location: {
+          postalCode: String(nearest.rows[0].postal_code),
+          city: String(nearest.rows[0].city),
+          lat: Number(nearest.rows[0].lat),
+          lng: Number(nearest.rows[0].lng),
+        },
+        source: 'coordinates_cache',
+      });
+    }
+
+    try {
+      const nomRes = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&addressdetails=1`,
+        {
+          signal: AbortSignal.timeout(3000),
+          headers: { 'User-Agent': 'PreisoApp/1.0 (https://preiso.app)' },
+        }
+      );
+      if (nomRes.ok) {
+        const nom = (await nomRes.json()) as {
+          address?: { postcode?: string; country_code?: string };
+        };
+        const rawPlz = (nom.address?.postcode ?? '').replace(/\D/g, '').slice(0, 5);
+        if (rawPlz.length === 5 && (!nom.address?.country_code || nom.address.country_code === 'de')) {
+          const resolved = await resolveGermanPostalCode(pool, rawPlz);
+          if (resolved) {
+            return c.json({ location: resolved, source: 'nominatim_reverse' });
+          }
+        }
+      }
+    } catch {
+      // Fall through to header/IP lookup
+    }
+  }
+
+  // 2. Vercel IP postal code header (Germany)
+  if (headerPlz.length === 5 && (!headerCountry || headerCountry === 'DE')) {
+    const resolved = await resolveGermanPostalCode(pool, headerPlz);
+    if (resolved) {
+      return c.json({ location: resolved, source: 'vercel_ip_plz' });
+    }
+  }
+
+  return c.json({ location: null, source: 'unavailable' });
 });
 
 app.get('/api/coupons', async (c) => {
@@ -1328,14 +1406,21 @@ app.post('/api/receipts/scan', async (c) => {
     ]
   );
 
+  const offerProductIds = Array.from(new Set(pendingOffers.map((o) => o.productId)));
+
   await Promise.all([
-    ...pendingOffers.map((offer) =>
-      pool.query(
+    ...pendingOffers.map(async (offer) => {
+      await pool.query(
+        `DELETE FROM price_offers
+         WHERE product_id = $1 AND store_id = $2 AND source = 'community_bon'`,
+        [offer.productId, storeId]
+      );
+      await pool.query(
         `INSERT INTO price_offers (id, product_id, store_id, price, shipping_cost, unit_price_label, source)
          VALUES ($1, $2, $3, $4, 0, 'Kassenbon-KI', 'community_bon')`,
         [offer.id, offer.productId, storeId, offer.unitPrice]
-      )
-    ),
+      );
+    }),
     ...pendingReceiptItems.map((item) =>
       pool.query(
         `INSERT INTO receipt_items (id, receipt_id, raw_receipt_text, matched_product_id, paid_price, quantity, confidence)
@@ -1351,7 +1436,32 @@ app.post('/api/receipts/scan', async (c) => {
         ]
       )
     ),
+    offerProductIds.length > 0
+      ? pool.query(
+          `UPDATE products
+           SET popularity_score = GREATEST(COALESCE(popularity_score, 0), 998),
+               updated_at = NOW()
+           WHERE id = ANY($1::text[])`,
+          [offerProductIds]
+        )
+      : Promise.resolve(),
   ]);
+
+  let addedProducts: Array<Record<string, unknown>> = [];
+  if (offerProductIds.length > 0) {
+    const rowsRes = await pool.query(
+      `SELECT id, ean, name, brand, category, package_size, image_url
+       FROM products
+       WHERE id = ANY($1::text[])`,
+      [offerProductIds]
+    );
+    addedProducts = await enrichProductsWithOffers(
+      pool,
+      rowsRes.rows as RawProductRow[],
+      resolvedReceiptLoc ?? null,
+      10
+    );
+  }
 
   return c.json({
     receipt: {
@@ -1363,6 +1473,9 @@ app.post('/api/receipts/scan', async (c) => {
       potentialSavings: Number(potentialSavings.toFixed(2)),
       items: matchedLines,
     },
+    addedProducts,
+    postalCode,
+    city: storeCity,
   });
 });
 

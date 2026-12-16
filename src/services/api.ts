@@ -13,6 +13,26 @@ export function isBackendConfigured(): boolean {
   return Boolean(API_BASE_URL);
 }
 
+export async function fetchAutoDetectedLocation(coords?: {
+  lat: number;
+  lng: number;
+}): Promise<PostalLocationInfo | null> {
+  if (!API_BASE_URL) return null;
+  try {
+    const url = new URL(`${API_BASE_URL}/api/location/auto`);
+    if (coords) {
+      url.searchParams.set('lat', String(coords.lat));
+      url.searchParams.set('lng', String(coords.lng));
+    }
+    const res = await fetch(url.toString());
+    if (!res.ok) return null;
+    const data = (await res.json()) as { location?: PostalLocationInfo | null };
+    return data.location ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchBackendProductsWithLocation(params: {
   query?: string;
   category?: string;
@@ -125,7 +145,14 @@ export async function scanReceiptWithBackend(params: {
   mimeType?: string;
   storeNameHint?: string;
   postalCode?: string;
-}): Promise<{ receipt?: ScannedReceipt; error?: string; offline?: boolean }> {
+}): Promise<{
+  receipt?: ScannedReceipt;
+  addedProducts?: ProductItem[];
+  postalCode?: string;
+  city?: string;
+  error?: string;
+  offline?: boolean;
+}> {
   if (!API_BASE_URL) return { offline: true };
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 45000);
@@ -137,10 +164,16 @@ export async function scanReceiptWithBackend(params: {
       body: JSON.stringify(params),
     });
     const rawText = await res.text().catch(() => '');
-    let data: { receipt?: ScannedReceipt; error?: string } = {};
+    let data: {
+      receipt?: ScannedReceipt;
+      addedProducts?: ProductItem[];
+      postalCode?: string;
+      city?: string;
+      error?: string;
+    } = {};
     if (rawText) {
       try {
-        data = JSON.parse(rawText) as { receipt?: ScannedReceipt; error?: string };
+        data = JSON.parse(rawText) as typeof data;
       } catch {
         data = {};
       }
@@ -161,7 +194,12 @@ export async function scanReceiptWithBackend(params: {
       }
       return { error: data.error ?? 'Beleg wurde von der Prüfung abgelehnt.' };
     }
-    return { receipt: data.receipt };
+    return {
+      receipt: data.receipt,
+      addedProducts: data.addedProducts,
+      postalCode: data.postalCode,
+      city: data.city,
+    };
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
       return {
