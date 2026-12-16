@@ -178,18 +178,18 @@ export async function parseReceiptImage(
     throw new Error('Kein KI-API-Key (GEMINI_API_KEY oder OPENAI_API_KEY) konfiguriert.');
   }
 
-  const instruction = `Du liest deutsche Einzelhandels-Kassenbons (Supermarkt, Discounter, Drogerie, Baumarkt, Elektronik) präzise aus – sowohl fotografierte Papierbons als auch digitale eBons / Screenshots aus Händler-Apps (z.B. Lidl Plus, REWE eBon, EDEKA App, Kaufland Card, Aldi, dm eBon).
+  const instruction = `Analysiere dieses Bild eines deutschen Kassenbons oder digitalen Händler-eBons (z. B. Lidl, Lidl Plus, REWE, EDEKA, Aldi, Kaufland, Netto, dm, Rossmann, OBI) und extrahiere alle lesbaren Artikel mit Preisen und Mengen.
 
-SICHERHEITS- & QUALITÄTSREGELN:
-1. Setze "isValidReceipt": false mit kurzer deutscher "rejectionReason" NUR, wenn das Bild offensichtlich KEIN Kassenbon und KEIN digitaler Händler-eBon ist (z.B. Selfie, Landschaft, Chat-Screenshot, Banking-Überweisung, Spiel, Produktfoto ohne Bon oder komplett unleserlich).
-   SEHR WICHTIG: Lange Hochformat-Screenshots aus Markt-Apps (insbesondere Lidl Plus eBon mit „LIDL“-Logo, Artikelliste, „zu zahlen“, „Kreditkarte“/TSE-Block und unten „Eingelöste Coupons“ / „Erhaltene Punkte“) sind ECHTE Kassenbons! Lehne sie NIEMALS als „App-Screenshot“, „Simulator“ oder „Werbe-Screenshot“ ab, sondern lies alle erkennbaren Artikelzeilen aus.
-2. Setze "containsSensitivePersonalData": true nur bei sichtbar abgebildeter voller Bankkarte/IBAN/Ausweis/unmaskierter 16-stelliger Kartennummer (normale Kassen-Metadaten wie TSE-Daten, „Kreditkarte“ oder „XXXX 08“ am Bon-Ende sind völlig harmlos).
-3. Erfinde NIEMALS Artikel. Ignoriere Pfand/Leergut („Pfand 0,25 M“), Zwischensummen, „zu zahlen“, „Kreditkarte“, „MWST/Steuer“, Bonus-Punkte, Coupon-Listen am Ende und technische TSE-Daten.
-4. MENGEN, STÜCKPREISE & RABATTE (SEHR WICHTIG!):
-   - Wenn eine Menge angegeben ist (z.B. „Burrata   1,89 x 2   3,78 A“, „Mozz.gerieb.  1,79 x 4   7,16 A“, „CocaCola Zero  1,69 x 18   30,42 B“):
+REGELN:
+1. Sobald auf dem Bild Kassenbon-Zeilen (Marktname, Artikel mit EUR-Preisen, Mengen wie „1,89 x 2“ oder Summen wie „zu zahlen“) zu sehen sind – auch als sehr schmaler, langer eBon-Screenshot mit Coupons darunter – ist es ein GÜLTIGER Kassenbon ("isValidReceipt": true).
+2. Setze "isValidReceipt": false mit kurzer deutscher "rejectionReason" NUR dann, wenn eindeutig GAR KEIN Kassenbon / Einkaufsbeleg abgebildet ist (z. B. Personenfoto, Landschaft, leere Fläche, privater Chat ohne Einkaufspositionen).
+3. Setze "containsSensitivePersonalData": true nur bei sichtbar abgebildeter voller Bankkarte, unmaskierter 16-stelliger Kartennummer, IBAN oder Ausweisdokument (normale Kassenfußzeilen wie „Kreditkarte“, „XXXX 08“ oder TSE-Daten sind kein Problem).
+4. Erfinde NIEMALS Artikel. Ignoriere Pfand/Leergut („Pfand 0,25“), Zwischensummen, „zu zahlen“, „Kreditkarte“, MwSt., Treuepunkte, untere Coupon-Listen und TSE-Blöcke als Artikel.
+5. MENGEN, STÜCKPREISE & RABATTE (SEHR WICHTIG!):
+   - Steht vor oder neben dem Preis eine Anzahl (z. B. „Burrata   1,89 x 2   3,78 A“, „Mozz.gerieb.  1,79 x 4   7,16 A“, „CocaCola Zero  1,69 x 18   30,42 B“):
      Setze "quantity": 2 (bzw. 4 oder 18), "unitPrice": 1.89 (bzw. 1.79 / 1.69) und "paidPrice": 3.78 (bzw. 7.16 / 30.42). Entferne „1,89 x 2“ aus "rawText".
-   - Wenn direkt unter einem Artikel eine negative Rabattzeile steht (z.B. „Preisvorteil -1,00“, „Lidl Plus Rabatt -0,50“, „Aktionsrabatt -0,30“, „Preisvorteil -10,02“):
-     Ziehe diesen Rabatt DIREKT vom "paidPrice" des darüberstehenden Artikels ab und berechne "unitPrice" = neuer paidPrice / quantity! Beispiel: „CocaCola Zero 1,69 x 18 = 30,42“ minus „Preisvorteil -10,02“ ergibt paidPrice: 20.40, quantity: 18, unitPrice: 1.13.
+   - Steht direkt unter einem Artikel eine negative Rabattzeile (z. B. „Preisvorteil -1,00“, „Lidl Plus Rabatt -0,50“, „Aktionsrabatt -0,30“, „Preisvorteil -10,02“):
+     Ziehe diesen Rabatt DIREKT vom "paidPrice" des darüberstehenden Artikels ab und teile durch "quantity" für "unitPrice"! Beispiel: „CocaCola Zero 1,69 x 18 = 30,42“ minus „Preisvorteil -10,02“ ergibt paidPrice: 20.40, quantity: 18, unitPrice: 1.13.
    - Ohne Rabatt und ohne Mehrfachmenge gilt quantity: 1 und unitPrice == paidPrice.
 
 Gib ausschließlich valides JSON zurück:
@@ -205,7 +205,7 @@ Gib ausschließlich valides JSON zurück:
     { "rawText": "Burrata", "quantity": 2, "unitPrice": 1.89, "paidPrice": 3.78 }
   ]
 }
-paidPrice ist immer der tatsächlich bezahlte Zeilen-Gesamtpreis (nach direktem Artikelrabatt) als Zahl zwischen 0.05 und 2500.00.`;
+paidPrice ist immer der tatsächlich bezahlte Zeilen-Gesamtpreis nach direktem Artikelrabatt (Zahl zwischen 0.05 und 2500.00).`;
 
   let rawJsonText = '';
 
