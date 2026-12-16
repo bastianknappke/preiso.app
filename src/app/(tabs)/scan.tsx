@@ -100,6 +100,14 @@ export default function ScanScreen() {
     let base64 = asset.base64 ?? undefined;
     let mimeType = asset.mimeType ?? 'image/jpeg';
 
+    if (!base64 && asset.uri?.startsWith('data:')) {
+      const m = /^data:([^;]+);base64,(.+)$/i.exec(asset.uri);
+      if (m) {
+        mimeType = m[1] || mimeType;
+        base64 = m[2];
+      }
+    }
+
     const rawStripped = base64 ? base64.replace(/^data:[^;]+;base64,/i, '') : '';
     const isAlreadySharpAndCompact =
       Boolean(rawStripped) &&

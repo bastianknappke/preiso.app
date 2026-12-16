@@ -181,7 +181,8 @@ export async function parseReceiptImage(
   const instruction = `Du liest deutsche Einzelhandels-Kassenbons (Supermarkt, Discounter, Drogerie, Baumarkt, Elektronik) präzise aus – sowohl fotografierte Papierbons als auch digitale eBons / Screenshots aus Händler-Apps (z.B. Lidl Plus, REWE eBon, EDEKA App, Kaufland Card, Aldi, dm eBon).
 
 SICHERHEITS- & QUALITÄTSREGELN:
-1. Setze "isValidReceipt": false mit kurzer deutscher "rejectionReason", wenn das Bild KEIN Kassenbon und KEIN digitaler Händler-eBon ist (z.B. Selfie, Landschaft, Chat-Screenshot, Banking-Überweisung, Spiel oder komplett unleserlich). Digitale eBons aus Markt-Apps wie Lidl Plus sind ausdrücklich GÜLTIGE Kassenbons!
+1. Setze "isValidReceipt": false mit kurzer deutscher "rejectionReason" NUR, wenn das Bild offensichtlich KEIN Kassenbon und KEIN digitaler Händler-eBon ist (z.B. Selfie, Landschaft, Chat-Screenshot, Banking-Überweisung, Spiel, Produktfoto ohne Bon oder komplett unleserlich).
+   SEHR WICHTIG: Lange Hochformat-Screenshots aus Markt-Apps (insbesondere Lidl Plus eBon mit „LIDL“-Logo, Artikelliste, „zu zahlen“, „Kreditkarte“/TSE-Block und unten „Eingelöste Coupons“ / „Erhaltene Punkte“) sind ECHTE Kassenbons! Lehne sie NIEMALS als „App-Screenshot“, „Simulator“ oder „Werbe-Screenshot“ ab, sondern lies alle erkennbaren Artikelzeilen aus.
 2. Setze "containsSensitivePersonalData": true nur bei sichtbar abgebildeter voller Bankkarte/IBAN/Ausweis/unmaskierter 16-stelliger Kartennummer (normale Kassen-Metadaten wie TSE-Daten, „Kreditkarte“ oder „XXXX 08“ am Bon-Ende sind völlig harmlos).
 3. Erfinde NIEMALS Artikel. Ignoriere Pfand/Leergut („Pfand 0,25 M“), Zwischensummen, „zu zahlen“, „Kreditkarte“, „MWST/Steuer“, Bonus-Punkte, Coupon-Listen am Ende und technische TSE-Daten.
 4. MENGEN, STÜCKPREISE & RABATTE (SEHR WICHTIG!):
