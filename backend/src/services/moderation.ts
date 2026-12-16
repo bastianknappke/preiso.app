@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 
 import { config, getActiveAiProvider } from '../config.js';
+import { generateGeminiJsonWithFallback } from './ai.js';
 
 const NON_PRODUCT_RECEIPT_TERMS = [
   'summe',
@@ -142,25 +143,11 @@ async function runJsonModerationPrompt(prompt: string): Promise<{ allowed: boole
   try {
     let rawText = '';
     if (provider === 'gemini') {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseMimeType: 'application/json',
-              temperature: 0,
-            },
-          }),
-        }
-      );
-      if (!res.ok) return { allowed: true };
-      const payload = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
+      const result = await generateGeminiJsonWithFallback([{ text: prompt }], {
+        temperature: 0,
+        timeoutMs: 8000,
+      });
+      rawText = result.rawText;
     } else {
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
@@ -182,7 +169,12 @@ async function runJsonModerationPrompt(prompt: string): Promise<{ allowed: boole
       rawText = payload.choices?.[0]?.message?.content ?? '{}';
     }
 
-    const parsed = JSON.parse(rawText) as { allowed?: boolean; reason?: string };
+    const cleaned = rawText
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    const parsed = (cleaned ? JSON.parse(cleaned) : {}) as { allowed?: boolean; reason?: string };
     if (parsed.allowed === false) {
       return {
         allowed: false,

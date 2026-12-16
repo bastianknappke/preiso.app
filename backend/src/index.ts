@@ -6,7 +6,7 @@ import { cors } from 'hono/cors';
 
 import { config, getActiveAiProvider, hasDatabase } from './config.js';
 import { getPool } from './db/pool.js';
-import { parseReceiptImage, parseShoppingListText } from './services/ai.js';
+import { embedTexts, parseReceiptImage, parseShoppingListText } from './services/ai.js';
 import {
   ensureFeedSchema,
   importAffiliateFeed,
@@ -25,7 +25,7 @@ import {
   moderateContactMessageWithAi,
   moderatePriceReportWithAi,
 } from './services/moderation.js';
-import { searchProductsByVector } from './services/vector-search.js';
+import { searchProductsByEmbedding, searchProductsByVector } from './services/vector-search.js';
 
 interface RawProductRow {
   id: string;
@@ -548,6 +548,14 @@ const app = new Hono();
 
 app.use('*', cors());
 
+app.onError((err, c) => {
+  console.error('[preiso-backend] Unhandled route error:', err);
+  return c.json(
+    { error: 'Serverfehler bei der Verarbeitung. Bitte kurz warten und erneut versuchen.' },
+    500
+  );
+});
+
 app.get('/', async (c) => {
   try {
     const htmlPath = path.resolve(process.cwd(), 'public', 'landing.html');
@@ -1004,23 +1012,45 @@ app.post('/api/receipts/scan', async (c) => {
     return c.json({ error: 'DATABASE_URL ist nicht konfiguriert.' }, 503);
   }
 
-  const body = (await c.req.json()) as {
-    imageBase64: string;
+  let body: {
+    imageBase64?: string;
     mimeType?: string;
     storeNameHint?: string;
     postalCode?: string;
   };
+  try {
+    body = (await c.req.json()) as typeof body;
+  } catch {
+    return c.json({ error: 'Ungültige Anfrage (Bilddaten fehlen).' }, 400);
+  }
 
-  const allowedMimes = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic']);
-  const mimeType = (body.mimeType ?? 'image/jpeg').toLowerCase().trim();
-  if (!body.imageBase64 || body.imageBase64.length > 10_000_000) {
+  const rawBase64 = (body.imageBase64 ?? '').trim();
+  const dataUrlMatch = /^data:([^;]+);base64,(.+)$/i.exec(rawBase64);
+  const cleanBase64 = (dataUrlMatch ? dataUrlMatch[2] : rawBase64).replace(/\s+/g, '');
+  const detectedMime = (body.mimeType ?? dataUrlMatch?.[1] ?? 'image/jpeg').toLowerCase().trim();
+  const mimeType = detectedMime === 'image/jpg' ? 'image/jpeg' : detectedMime;
+
+  const allowedMimes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
+  if (!cleanBase64 || cleanBase64.length > 10_000_000) {
     return c.json({ error: 'Bild fehlt oder ist zu groß (maximal ca. 7 MB erlaubt).' }, 400);
   }
   if (!allowedMimes.has(mimeType)) {
     return c.json({ error: 'Nur Bildformate (JPEG, PNG, WEBP, HEIC) werden unterstützt.' }, 400);
   }
 
-  const parsed = await parseReceiptImage(body.imageBase64, mimeType);
+  let parsed: Awaited<ReturnType<typeof parseReceiptImage>>;
+  try {
+    parsed = await parseReceiptImage(cleanBase64, mimeType);
+  } catch (err) {
+    console.error('[receipts/scan] KI-Fehler:', err);
+    return c.json(
+      {
+        error:
+          'Die Kassenbon-KI ist gerade stark ausgelastet oder konnte das Bild nicht verarbeiten. Bitte kurz warten und erneut versuchen.',
+      },
+      502
+    );
+  }
   if (parsed.containsSensitivePersonalData) {
     return c.json(
       {
@@ -1041,7 +1071,12 @@ app.post('/api/receipts/scan', async (c) => {
     );
   }
 
-  const cleanItems = parsed.items.filter((line) => !isReceiptNonProductLine(line.rawText));
+  const cleanItems = parsed.items.filter(
+    (line) =>
+      !isReceiptNonProductLine(line.rawText) &&
+      Number.isFinite(line.paidPrice) &&
+      line.paidPrice > 0
+  );
   if (cleanItems.length === 0) {
     return c.json(
       {
@@ -1097,15 +1132,35 @@ app.post('/api/receipts/scan', async (c) => {
 
   let potentialSavings = 0;
   let storedOfferCount = 0;
+  const pendingOffers: Array<{
+    id: string;
+    productId: string;
+    unitPrice: number;
+  }> = [];
+  const pendingReceiptItems: Array<{
+    id: string;
+    rawText: string;
+    matchedProductId: string | null;
+    paidPrice: number;
+    quantity: number;
+    confidence: number;
+  }> = [];
 
-  for (const line of cleanItems) {
+  const lineEmbeddings = getActiveAiProvider()
+    ? await embedTexts(cleanItems.map((line) => line.rawText))
+    : [];
+
+  for (let idx = 0; idx < cleanItems.length; idx++) {
+    const line = cleanItems[idx];
+    const quantity = Number.isFinite(line.quantity) && line.quantity > 0 ? line.quantity : 1;
     let matchedProductId: string | undefined;
     let matchedName = line.rawText;
     let confidence = 0;
 
-    // 1. Semantic match via Neon pgvector
-    if (getActiveAiProvider()) {
-      const vecHits = await searchProductsByVector(pool, line.rawText, 1, 0.68);
+    // 1. Semantic match via Neon pgvector (batch embedded once above)
+    const vec = lineEmbeddings[idx];
+    if (vec) {
+      const vecHits = await searchProductsByEmbedding(pool, vec, 1, 0.68);
       if (vecHits[0]) {
         matchedProductId = vecHits[0].id;
         matchedName = vecHits[0].name;
@@ -1118,12 +1173,12 @@ app.post('/api/receipts/scan', async (c) => {
       const trgm = await pool.query(
         `SELECT id, name, similarity(name, $1) AS sim
          FROM products
-         WHERE similarity(name, $1) > 0.22
+         WHERE name ILIKE '%' || $2 || '%' OR name % $1
          ORDER BY sim DESC
          LIMIT 1`,
-        [line.rawText]
+        [line.rawText, line.rawText.split(/\s+/)[0] ?? line.rawText]
       );
-      if (trgm.rows[0]) {
+      if (trgm.rows[0] && Number(trgm.rows[0].sim) > 0.22) {
         matchedProductId = trgm.rows[0].id as string;
         matchedName = trgm.rows[0].name as string;
         confidence = Number(trgm.rows[0].sim);
@@ -1158,7 +1213,7 @@ app.post('/api/receipts/scan', async (c) => {
     let bestKnownStore: string | undefined;
 
     if (matchedProductId) {
-      const unitPrice = Number((line.paidPrice / line.quantity).toFixed(2));
+      const unitPrice = Number((line.paidPrice / quantity).toFixed(2));
       const priceIssue = await checkPricePlausibilityAgainstMedian(pool, matchedProductId, unitPrice);
       if (priceIssue) {
         continue;
@@ -1179,21 +1234,17 @@ app.post('/api/receipts/scan', async (c) => {
         potentialSavings += Math.max(0, line.paidPrice - bestKnownPrice);
       }
 
-      await pool.query(
-        `INSERT INTO price_offers (id, product_id, store_id, price, shipping_cost, unit_price_label, source)
-         VALUES ($1, $2, $3, $4, 0, 'Kassenbon-KI', 'community_bon')`,
-        [
-          `offer-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          matchedProductId,
-          storeId,
-          unitPrice,
-        ]
-      );
+      pendingOffers.push({
+        id: `offer-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        productId: matchedProductId,
+        unitPrice,
+      });
       storedOfferCount += 1;
     }
 
+    const lineId = `line-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     matchedLines.push({
-      id: `line-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: lineId,
       rawReceiptText: line.rawText,
       matchedProductId,
       matchedName,
@@ -1202,19 +1253,14 @@ app.post('/api/receipts/scan', async (c) => {
       bestKnownStore,
     });
 
-    await pool.query(
-      `INSERT INTO receipt_items (id, receipt_id, raw_receipt_text, matched_product_id, paid_price, quantity, confidence)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [
-        matchedLines[matchedLines.length - 1].id,
-        receiptId,
-        line.rawText,
-        matchedProductId ?? null,
-        line.paidPrice,
-        line.quantity,
-        confidence,
-      ]
-    );
+    pendingReceiptItems.push({
+      id: lineId,
+      rawText: line.rawText,
+      matchedProductId: matchedProductId ?? null,
+      paidPrice: line.paidPrice,
+      quantity,
+      confidence,
+    });
   }
 
   if (matchedLines.length === 0 || storedOfferCount === 0) {
@@ -1227,6 +1273,12 @@ app.post('/api/receipts/scan', async (c) => {
     );
   }
 
+  const finalTotalPaid =
+    Number.isFinite(parsed.totalPaid) && parsed.totalPaid > 0
+      ? Number(parsed.totalPaid.toFixed(2))
+      : Number(matchedLines.reduce((sum, item) => sum + item.paidPrice, 0).toFixed(2));
+
+  // Insert parent receipt BEFORE child receipt_items to satisfy foreign key constraint
   await pool.query(
     `INSERT INTO receipts (id, store_id, store_name, postal_code, total_paid, potential_savings, raw_ai_json)
      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
@@ -1235,16 +1287,41 @@ app.post('/api/receipts/scan', async (c) => {
       storeId,
       storeName,
       postalCode,
-      parsed.totalPaid,
+      finalTotalPaid,
       Number(potentialSavings.toFixed(2)),
       JSON.stringify({
         storeName,
         postalCode,
-        totalPaid: parsed.totalPaid,
+        totalPaid: finalTotalPaid,
         itemCount: matchedLines.length,
       }),
     ]
   );
+
+  await Promise.all([
+    ...pendingOffers.map((offer) =>
+      pool.query(
+        `INSERT INTO price_offers (id, product_id, store_id, price, shipping_cost, unit_price_label, source)
+         VALUES ($1, $2, $3, $4, 0, 'Kassenbon-KI', 'community_bon')`,
+        [offer.id, offer.productId, storeId, offer.unitPrice]
+      )
+    ),
+    ...pendingReceiptItems.map((item) =>
+      pool.query(
+        `INSERT INTO receipt_items (id, receipt_id, raw_receipt_text, matched_product_id, paid_price, quantity, confidence)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          item.id,
+          receiptId,
+          item.rawText,
+          item.matchedProductId,
+          item.paidPrice,
+          item.quantity,
+          item.confidence,
+        ]
+      )
+    ),
+  ]);
 
   return c.json({
     receipt: {
@@ -1252,7 +1329,7 @@ app.post('/api/receipts/scan', async (c) => {
       storeName,
       branchLabel: `PLZ ${postalCode} · KI-Kassenbon`,
       dateLabel: parsed.dateLabel ?? 'Gerade eben gescannt',
-      totalPaid: parsed.totalPaid,
+      totalPaid: finalTotalPaid,
       potentialSavings: Number(potentialSavings.toFixed(2)),
       items: matchedLines,
     },

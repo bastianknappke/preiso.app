@@ -17,6 +17,89 @@ export interface ParsedReceiptPayload {
   items: ParsedReceiptLine[];
 }
 
+const GEMINI_OCR_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-flash-lite-latest',
+  'gemini-3.1-flash-lite',
+] as const;
+
+type GeminiPart =
+  | { text: string }
+  | { inlineData: { mimeType: string; data: string } };
+
+function parseJsonSafe<T>(rawText: string): T | null {
+  const cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  if (!cleaned) return null;
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Calls Gemini generateContent across fast flash-lite fallbacks so temporary
+ * 503/429/timeout errors on one model never break live OCR or parsing.
+ */
+export async function generateGeminiJsonWithFallback(
+  parts: GeminiPart[],
+  options: { temperature?: number; timeoutMs?: number } = {}
+): Promise<{ rawText: string; model: string }> {
+  const apiKey = config.geminiApiKey;
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY ist nicht konfiguriert.');
+  }
+
+  const temperature = options.temperature ?? 0.1;
+  const timeoutMs = options.timeoutMs ?? 9000;
+  let lastStatus = 0;
+  let lastError: unknown;
+
+  for (const model of GEMINI_OCR_MODELS) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          signal: AbortSignal.timeout(timeoutMs),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature,
+            },
+          }),
+        }
+      );
+
+      if (!res.ok) {
+        lastStatus = res.status;
+        continue;
+      }
+
+      const payload = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+      if (rawText.trim()) {
+        return { rawText, model };
+      }
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  if (lastStatus) {
+    throw new Error(`Gemini OCR Fehler: HTTP ${lastStatus}`);
+  }
+  throw lastError instanceof Error ? lastError : new Error('Gemini API nicht erreichbar.');
+}
+
 export async function embedText(text: string): Promise<number[] | null> {
   const results = await embedTexts([text]);
   return results[0] ?? null;
@@ -30,67 +113,54 @@ export async function embedTexts(texts: string[]): Promise<Array<number[] | null
   }
 
   if (provider === 'gemini') {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents?key=${encodeURIComponent(config.geminiApiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          requests: cleanTexts.map((t) => ({
-            model: 'models/gemini-embedding-001',
-            content: { parts: [{ text: t || 'Produkt' }] },
-            outputDimensionality: 768,
-          })),
-        }),
-      }
-    );
-    if (!res.ok) {
-      if (res.status === 429) {
-        await new Promise((r) => setTimeout(r, 62000));
-        const retry = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents?key=${encodeURIComponent(config.geminiApiKey)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              requests: cleanTexts.map((t) => ({
-                model: 'models/gemini-embedding-001',
-                content: { parts: [{ text: t || 'Produkt' }] },
-                outputDimensionality: 768,
-              })),
-            }),
-          }
-        );
-        if (retry.ok) {
-          const retryData = (await retry.json()) as {
-            embeddings?: Array<{ values?: number[] }>;
-          };
-          return cleanTexts.map((_, idx) => retryData.embeddings?.[idx]?.values ?? null);
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents?key=${encodeURIComponent(config.geminiApiKey)}`,
+        {
+          method: 'POST',
+          signal: AbortSignal.timeout(8000),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            requests: cleanTexts.map((t) => ({
+              model: 'models/gemini-embedding-001',
+              content: { parts: [{ text: t || 'Produkt' }] },
+              outputDimensionality: 768,
+            })),
+          }),
         }
+      );
+      if (!res.ok) {
+        return cleanTexts.map(() => null);
       }
+      const data = (await res.json()) as {
+        embeddings?: Array<{ values?: number[] }>;
+      };
+      return cleanTexts.map((_, idx) => data.embeddings?.[idx]?.values ?? null);
+    } catch {
       return cleanTexts.map(() => null);
     }
-    const data = (await res.json()) as {
-      embeddings?: Array<{ values?: number[] }>;
-    };
-    return cleanTexts.map((_, idx) => data.embeddings?.[idx]?.values ?? null);
   }
 
-  const res = await fetch('https://api.openai.com/v1/embeddings', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${config.openaiApiKey}`,
-    },
-    body: JSON.stringify({
-      model: 'text-embedding-3-small',
-      dimensions: 768,
-      input: cleanTexts.map((t) => t || 'Produkt'),
-    }),
-  });
-  if (!res.ok) return cleanTexts.map(() => null);
-  const data = (await res.json()) as { data?: Array<{ embedding?: number[] }> };
-  return cleanTexts.map((_, idx) => data.data?.[idx]?.embedding ?? null);
+  try {
+    const res = await fetch('https://api.openai.com/v1/embeddings', {
+      method: 'POST',
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${config.openaiApiKey}`,
+      },
+      body: JSON.stringify({
+        model: 'text-embedding-3-small',
+        dimensions: 768,
+        input: cleanTexts.map((t) => t || 'Produkt'),
+      }),
+    });
+    if (!res.ok) return cleanTexts.map(() => null);
+    const data = (await res.json()) as { data?: Array<{ embedding?: number[] }> };
+    return cleanTexts.map((_, idx) => data.data?.[idx]?.embedding ?? null);
+  } catch {
+    return cleanTexts.map(() => null);
+  }
 }
 
 export async function parseReceiptImage(
@@ -126,35 +196,11 @@ paidPrice ist der Gesamtpreis der Artikelzeile als Zahl zwischen 0.10 und 2500.0
   let rawJsonText = '';
 
   if (provider === 'gemini') {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                { text: instruction },
-                { inlineData: { mimeType, data: imageBase64 } },
-              ],
-            },
-          ],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.1,
-          },
-        }),
-      }
+    const result = await generateGeminiJsonWithFallback(
+      [{ text: instruction }, { inlineData: { mimeType, data: imageBase64 } }],
+      { temperature: 0.1, timeoutMs: 14000 }
     );
-    if (!res.ok) {
-      throw new Error(`Gemini OCR Fehler: HTTP ${res.status}`);
-    }
-    const payload = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    rawJsonText = payload.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
+    rawJsonText = result.rawText;
   } else {
     const res = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -189,7 +235,7 @@ paidPrice ist der Gesamtpreis der Artikelzeile als Zahl zwischen 0.10 und 2500.0
     rawJsonText = payload.choices?.[0]?.message?.content ?? '{}';
   }
 
-  const parsed = JSON.parse(rawJsonText) as Partial<ParsedReceiptPayload>;
+  const parsed = parseJsonSafe<Partial<ParsedReceiptPayload>>(rawJsonText) ?? {};
   const items = Array.isArray(parsed.items)
     ? parsed.items
         .filter((item) => {
@@ -265,25 +311,11 @@ Regeln: Maximal 20 Einträge, Mengen als Zahl (z.B. "2x Milch" -> quantity: 2, q
   try {
     let rawJsonText = '';
     if (provider === 'gemini') {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseMimeType: 'application/json',
-              temperature: 0.1,
-            },
-          }),
-        }
-      );
-      if (!res.ok) return deterministicListParse(clean);
-      const payload = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      rawJsonText = payload.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
+      const result = await generateGeminiJsonWithFallback([{ text: prompt }], {
+        temperature: 0.1,
+        timeoutMs: 8000,
+      });
+      rawJsonText = result.rawText;
     } else {
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
@@ -305,7 +337,7 @@ Regeln: Maximal 20 Einträge, Mengen als Zahl (z.B. "2x Milch" -> quantity: 2, q
       rawJsonText = payload.choices?.[0]?.message?.content ?? '{}';
     }
 
-    const parsed = JSON.parse(rawJsonText) as { items?: Array<Partial<ParsedShoppingListItem>> };
+    const parsed = parseJsonSafe<{ items?: Array<Partial<ParsedShoppingListItem>> }>(rawJsonText) ?? {};
     const items = Array.isArray(parsed.items)
       ? parsed.items
           .filter((i) => i && typeof i.query === 'string' && i.query.trim().length > 0)

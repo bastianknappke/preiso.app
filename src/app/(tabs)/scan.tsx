@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -43,6 +44,8 @@ export default function ScanScreen() {
 
   const [receiptStore, setReceiptStore] = useState('EDEKA');
   const [aiConsent, setAiConsent] = useState(false);
+  const [scanningReceipt, setScanningReceipt] = useState(false);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
   const [lastReceipt, setLastReceipt] = useState<ScannedReceipt | null>(null);
 
   const handleResolveEan = async (rawCode: string) => {
@@ -66,12 +69,62 @@ export default function ScanScreen() {
     }
   };
 
+  const reportReceiptIssue = (title: string, message: string) => {
+    setReceiptError(message);
+    if (Platform.OS !== 'web') {
+      Alert.alert(title, message);
+    }
+  };
+
+  const prepareReceiptPayload = async (
+    asset: ImagePicker.ImagePickerAsset
+  ): Promise<{ imageBase64: string; mimeType: string } | { error: string }> => {
+    let base64 = asset.base64 ?? undefined;
+    let mimeType = asset.mimeType ?? 'image/jpeg';
+
+    if (asset.uri) {
+      try {
+        const actions: ImageManipulator.Action[] =
+          asset.width && asset.width > 1400 ? [{ resize: { width: 1400 } }] : [];
+        const manipulated = await ImageManipulator.manipulateAsync(asset.uri, actions, {
+          compress: 0.72,
+          format: ImageManipulator.SaveFormat.JPEG,
+          base64: true,
+        });
+        if (manipulated.base64) {
+          base64 = manipulated.base64;
+          mimeType = 'image/jpeg';
+        }
+      } catch {
+        // Fall back to original asset payload if manipulation is unavailable on this runtime
+      }
+    }
+
+    if (!base64) {
+      return { error: 'Das Foto konnte nicht gelesen werden.' };
+    }
+
+    const stripped = base64.replace(/^data:[^;]+;base64,/i, '');
+    if (stripped.length > 4_000_000) {
+      return {
+        error:
+          'Das Bild ist trotz Komprimierung noch zu groß. Bitte fotografiere den Beleg etwas kompakter.',
+      };
+    }
+
+    return { imageBase64: stripped, mimeType };
+  };
+
   const handleReceiptCapture = async (source: 'camera' | 'library' | 'demo') => {
+    if (scanningReceipt) return;
+    setReceiptError(null);
+
     let imageUri: string | undefined;
     let imageBase64: string | undefined;
+    let mimeType: string | undefined;
 
     if ((source === 'camera' || source === 'library') && !aiConsent) {
-      Alert.alert(
+      reportReceiptIssue(
         'KI-Einwilligung erforderlich',
         'Bitte bestätige zuerst die Einwilligung zur KI-Auswertung (DSGVO) unterhalb des Eingabefelds.'
       );
@@ -81,39 +134,53 @@ export default function ScanScreen() {
     if (source === 'camera') {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Kamerazugriff fehlt', 'Bitte erlaube den Kamerazugriff für Kassenbons.');
+        reportReceiptIssue('Kamerazugriff fehlt', 'Bitte erlaube den Kamerazugriff für Kassenbons.');
         return;
       }
       const res = await ImagePicker.launchCameraAsync({
-        quality: 0.8,
+        quality: 0.75,
         base64: true,
         allowsEditing: false,
       });
-      if (res.canceled) return;
-      imageUri = res.assets[0]?.uri;
-      imageBase64 = res.assets[0]?.base64 ?? undefined;
+      if (res.canceled || !res.assets[0]) return;
+      imageUri = res.assets[0].uri;
+      const prepared = await prepareReceiptPayload(res.assets[0]);
+      if ('error' in prepared) {
+        reportReceiptIssue('Foto zu groß / unlesbar', prepared.error);
+        return;
+      }
+      imageBase64 = prepared.imageBase64;
+      mimeType = prepared.mimeType;
     } else if (source === 'library') {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Zugriff fehlt', 'Bitte erlaube den Zugriff auf Fotos.');
+        reportReceiptIssue('Zugriff fehlt', 'Bitte erlaube den Zugriff auf Fotos.');
         return;
       }
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         base64: true,
-        quality: 0.8,
+        quality: 0.75,
       });
-      if (res.canceled) return;
-      imageUri = res.assets[0]?.uri;
-      imageBase64 = res.assets[0]?.base64 ?? undefined;
+      if (res.canceled || !res.assets[0]) return;
+      imageUri = res.assets[0].uri;
+      const prepared = await prepareReceiptPayload(res.assets[0]);
+      if ('error' in prepared) {
+        reportReceiptIssue('Foto zu groß / unlesbar', prepared.error);
+        return;
+      }
+      imageBase64 = prepared.imageBase64;
+      mimeType = prepared.mimeType;
     }
 
+    setScanningReceipt(true);
     try {
       const receipt = await ingestReceiptPhoto({
         storeName: receiptStore.trim() || 'EDEKA',
         branchLabel: `PLZ ${postalCode} · Kassenbon-OCR`,
         imageUri,
         imageBase64,
+        mimeType,
       });
       setLastReceipt(receipt);
     } catch (err) {
@@ -121,7 +188,9 @@ export default function ScanScreen() {
         err instanceof Error
           ? err.message
           : 'Bitte nur einen gültigen, gut lesbaren Kassenbon ohne sensible Personendaten hochladen.';
-      Alert.alert('Beleg nicht übernommen', message);
+      reportReceiptIssue('Beleg nicht übernommen', message);
+    } finally {
+      setScanningReceipt(false);
     }
   };
 
@@ -345,8 +414,13 @@ export default function ScanScreen() {
 
               <View style={styles.receiptActions}>
                 <Pressable
+                  disabled={scanningReceipt}
                   onPress={() => handleReceiptCapture('camera')}
-                  style={[styles.primaryBtn, styles.flexBtn, { backgroundColor: theme.primary }]}>
+                  style={[
+                    styles.primaryBtn,
+                    styles.flexBtn,
+                    { backgroundColor: theme.primary, opacity: scanningReceipt ? 0.6 : 1 },
+                  ]}>
                   <Ionicons name="camera" size={18} color={theme.primaryText} />
                   <Text style={[styles.primaryBtnText, { color: theme.primaryText }]}>
                     Bon fotografieren
@@ -354,20 +428,52 @@ export default function ScanScreen() {
                 </Pressable>
 
                 <Pressable
+                  disabled={scanningReceipt}
                   onPress={() => handleReceiptCapture('library')}
                   style={[
                     styles.secondaryBtn,
                     styles.flexBtn,
-                    { backgroundColor: theme.backgroundSelected },
+                    {
+                      backgroundColor: theme.backgroundSelected,
+                      opacity: scanningReceipt ? 0.6 : 1,
+                    },
                   ]}>
                   <Ionicons name="images-outline" size={18} color={theme.primary} />
                   <Text style={[styles.secondaryBtnText, { color: theme.primary }]}>Foto wählen</Text>
                 </Pressable>
               </View>
 
+              {scanningReceipt ? (
+                <View
+                  style={[
+                    styles.loadingBox,
+                    { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+                  ]}>
+                  <ActivityIndicator size="small" color={theme.primary} />
+                  <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
+                    KI liest Kassenbon & vergleicht Preise...
+                  </Text>
+                </View>
+              ) : null}
+
+              {receiptError ? (
+                <View
+                  style={[
+                    styles.loadingBox,
+                    { backgroundColor: theme.backgroundElement, borderColor: theme.danger },
+                  ]}>
+                  <Ionicons name="alert-circle" size={16} color={theme.danger} />
+                  <Text style={[styles.loadingText, { color: theme.danger }]}>{receiptError}</Text>
+                </View>
+              ) : null}
+
               <Pressable
+                disabled={scanningReceipt}
                 onPress={() => handleReceiptCapture('demo')}
-                style={[styles.demoLinkBtn, { borderColor: theme.border }]}>
+                style={[
+                  styles.demoLinkBtn,
+                  { borderColor: theme.border, opacity: scanningReceipt ? 0.6 : 1 },
+                ]}>
                 <Text style={[styles.demoLinkText, { color: theme.text }]}>
                   Test-Kassenbon sofort simulieren
                 </Text>
@@ -576,6 +682,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
     marginTop: 4,
+  },
+  loadingBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  loadingText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 17,
   },
   consentRow: {
     flexDirection: 'row',

@@ -87,6 +87,7 @@ interface PreisoContextValue {
     branchLabel: string;
     imageUri?: string;
     imageBase64?: string;
+    mimeType?: string;
     detectedItems?: Array<{ productId: string; paidPrice: number }>;
   }) => Promise<ScannedReceipt>;
   toggleAlert: (alertId: string) => void;
@@ -784,17 +785,20 @@ export function PreisoProvider({ children }: { children: React.ReactNode }) {
     branchLabel,
     imageUri,
     imageBase64,
+    mimeType,
     detectedItems,
   }: {
     storeName: string;
     branchLabel: string;
     imageUri?: string;
     imageBase64?: string;
+    mimeType?: string;
     detectedItems?: Array<{ productId: string; paidPrice: number }>;
   }): Promise<ScannedReceipt> => {
     if (imageBase64) {
       const backendResult = await scanReceiptWithBackend({
         imageBase64,
+        mimeType,
         storeNameHint: storeName,
         postalCode,
       });

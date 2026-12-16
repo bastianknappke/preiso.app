@@ -127,22 +127,51 @@ export async function scanReceiptWithBackend(params: {
   postalCode?: string;
 }): Promise<{ receipt?: ScannedReceipt; error?: string; offline?: boolean }> {
   if (!API_BASE_URL) return { offline: true };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 35000);
   try {
     const res = await fetch(`${API_BASE_URL}/api/receipts/scan`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
       body: JSON.stringify(params),
     });
-    const data = (await res.json().catch(() => ({}))) as {
-      receipt?: ScannedReceipt;
-      error?: string;
-    };
+    const rawText = await res.text().catch(() => '');
+    let data: { receipt?: ScannedReceipt; error?: string } = {};
+    if (rawText) {
+      try {
+        data = JSON.parse(rawText) as { receipt?: ScannedReceipt; error?: string };
+      } catch {
+        data = {};
+      }
+    }
     if (!res.ok) {
+      if (res.status === 413) {
+        return {
+          error:
+            'Das Foto ist zu groß für den Upload. Bitte näher herangehen oder ein kleineres Foto wählen.',
+        };
+      }
+      if (res.status >= 500) {
+        return {
+          error:
+            data.error ??
+            'Die Kassenbon-KI ist gerade vorübergehend überlastet. Bitte in ein paar Sekunden erneut versuchen.',
+        };
+      }
       return { error: data.error ?? 'Beleg wurde von der Prüfung abgelehnt.' };
     }
     return { receipt: data.receipt };
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      return {
+        error:
+          'Die Auswertung hat zu lange gedauert (Timeout). Bitte gutes Licht nutzen und erneut scannen.',
+      };
+    }
     return { offline: true };
+  } finally {
+    clearTimeout(timeout);
   }
 }
 

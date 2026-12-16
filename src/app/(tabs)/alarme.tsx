@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -45,13 +46,15 @@ export default function AlertsAndReceiptsScreen() {
 
   const handleCopyCouponCode = async (couponId: string, code: string) => {
     try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(code);
-      }
+      await Clipboard.setStringAsync(code);
       setCopiedCodeId(couponId);
       setTimeout(() => setCopiedCodeId((prev) => (prev === couponId ? null : prev)), 2000);
     } catch {
-      // Ignore clipboard failure on native without clipboard module
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code).catch(() => {});
+        setCopiedCodeId(couponId);
+        setTimeout(() => setCopiedCodeId((prev) => (prev === couponId ? null : prev)), 2000);
+      }
     }
   };
 

@@ -18,18 +18,13 @@ export interface VectorProductMatch {
   similarity: number;
 }
 
-export async function searchProductsByVector(
+export async function searchProductsByEmbedding(
   pool: Pool,
-  queryText: string,
+  vector: number[] | null | undefined,
   limit = 10,
   minSimilarity = 0.55
 ): Promise<VectorProductMatch[]> {
-  if (!getActiveAiProvider()) {
-    return [];
-  }
-
-  const vector = await embedText(queryText);
-  if (!vector) {
+  if (!vector || vector.length === 0) {
     return [];
   }
 
@@ -55,4 +50,18 @@ export async function searchProductsByVector(
     imageUrl: (row.image_url as string | null) ?? undefined,
     similarity: Number(row.similarity),
   }));
+}
+
+export async function searchProductsByVector(
+  pool: Pool,
+  queryText: string,
+  limit = 10,
+  minSimilarity = 0.55
+): Promise<VectorProductMatch[]> {
+  if (!getActiveAiProvider()) {
+    return [];
+  }
+
+  const vector = await embedText(queryText);
+  return searchProductsByEmbedding(pool, vector, limit, minSimilarity);
 }
