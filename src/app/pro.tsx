@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenHeader } from '@/components/preiso/ScreenHeader';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Elevation, MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePreiso } from '@/context/preiso-store';
 import { useTheme } from '@/hooks/use-theme';
 import { PRO_BENEFITS, PRO_PLANS, type ProBillingCycle } from '@/services/pro';
@@ -39,9 +39,10 @@ export default function PreisoProScreen() {
           <View
             style={[
               styles.heroCard,
+              Elevation.card,
               {
                 backgroundColor: isPro ? theme.backgroundSelected : theme.backgroundElement,
-                borderColor: theme.primary,
+                borderColor: isPro ? theme.primary : theme.border,
               },
             ]}>
             <View style={styles.heroTopRow}>
@@ -86,6 +87,7 @@ export default function PreisoProScreen() {
                 key={benefit.title}
                 style={[
                   styles.benefitCard,
+                  Elevation.card,
                   { backgroundColor: theme.backgroundElement, borderColor: theme.border },
                 ]}>
                 <View style={[styles.iconBox, { backgroundColor: theme.backgroundSelected }]}>
@@ -211,9 +213,9 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   heroCard: {
-    borderRadius: 18,
-    borderWidth: 1.5,
-    padding: Spacing.three,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 18,
     gap: 8,
   },
   heroTopRow: {
@@ -273,9 +275,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
   },
   iconBox: {
     width: 38,
@@ -304,9 +306,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 14,
+    borderRadius: 18,
     borderWidth: 1.5,
-    padding: 13,
+    padding: 14,
     gap: 10,
   },
   planLeft: {
@@ -355,8 +357,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: 14,
-    paddingVertical: 14,
+    borderRadius: 18,
+    paddingVertical: 15,
     paddingHorizontal: 18,
   },
   primaryBtnText: {

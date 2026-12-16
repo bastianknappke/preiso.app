@@ -20,15 +20,15 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdBanner } from '@/components/preiso/AdBanner';
+import { LocationSheetModal } from '@/components/preiso/LocationSheetModal';
 import { PreisoLogo } from '@/components/preiso/PreisoLogo';
 import { ProductCard } from '@/components/preiso/ProductCard';
 import { WelcomeOnboardingModal } from '@/components/preiso/WelcomeOnboardingModal';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, Elevation, MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePreiso } from '@/context/preiso-store';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchAutoDetectedLocation } from '@/services/api';
 import { filterOffersByScope, formatEuro, getOfferTotalPrice } from '@/services/basket-optimizer';
-import { PRO_RADIUS_OPTIONS, STANDARD_RADIUS_OPTIONS } from '@/services/pro';
 import type { ProductCategory } from '@/types/preiso';
 
 const CATEGORIES: Array<'Alle' | ProductCategory> = [
@@ -57,7 +57,6 @@ export default function DiscoverScreen() {
     setRadiusKm,
     isPro,
     products,
-    catalogTotalCount,
     loadingMoreProducts,
     getCategoryCatalogInfo,
     ensureCategoryCatalogLoaded,
@@ -75,6 +74,7 @@ export default function DiscoverScreen() {
   const [searchingLive, setSearchingLive] = useState(false);
   const [remoteMatches, setRemoteMatches] = useState<typeof products>([]);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showLocationSheet, setShowLocationSheet] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -222,7 +222,7 @@ export default function DiscoverScreen() {
         if (status !== 'granted') {
           Alert.alert(
             'Standort nicht freigegeben',
-            'Du kannst deine Postleitzahl auch direkt oben antippen und ändern.'
+            'Du kannst deine Postleitzahl auch direkt eingeben.'
           );
           return;
         }
@@ -268,140 +268,94 @@ export default function DiscoverScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={['top']}>
       <View style={styles.innerWrap}>
+        {/* Quiet 2030 Top Bar */}
         <View style={styles.topHeader}>
-          <PreisoLogo size={isCompact ? 34 : 42} compact={isCompact} isPro={isPro} />
+          <PreisoLogo size={isCompact ? 32 : 36} compact={isCompact} isPro={isPro} />
 
-          <View style={[styles.headerActions, isCompact ? styles.headerActionsCompact : null]}>
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => setShowLocationSheet(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Standort und Suchradius ändern"
+              style={({ pressed }) => [
+                styles.locationTrigger,
+                Elevation.card,
+                {
+                  backgroundColor: theme.backgroundElement,
+                  borderColor: theme.border,
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}>
+              <Ionicons name="location" size={13} color={theme.primary} />
+              <Text style={[styles.locationTriggerText, { color: theme.text }]} numberOfLines={1}>
+                {isCompact
+                  ? `${postalCode || 'PLZ'} · ${radiusKm} km`
+                  : `${cityName} · ${radiusKm} km`}
+              </Text>
+              <Ionicons name="chevron-down" size={12} color={theme.textSecondary} />
+            </Pressable>
+
             <Pressable
               onPress={() => setShowOnboarding(true)}
               accessibilityLabel="Wie Preiso funktioniert"
-              style={[
-                styles.legalBtn,
-                isCompact ? styles.legalBtnCompact : null,
-                { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.iconAction,
+                { backgroundColor: theme.backgroundMuted, opacity: pressed ? 0.7 : 1 },
               ]}>
-              <Ionicons name="help-circle-outline" size={isCompact ? 17 : 18} color={theme.text} />
+              <Ionicons name="help-outline" size={17} color={theme.textSecondary} />
             </Pressable>
 
             <Pressable
               onPress={() => router.push('/legal')}
               accessibilityLabel="Rechtliches und Datenschutz"
-              style={[
-                styles.legalBtn,
-                isCompact ? styles.legalBtnCompact : null,
-                { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.iconAction,
+                { backgroundColor: theme.backgroundMuted, opacity: pressed ? 0.7 : 1 },
               ]}>
-              <Ionicons name="shield-checkmark-outline" size={isCompact ? 17 : 18} color={theme.text} />
-            </Pressable>
-
-            <Pressable
-              onPress={() => router.push('/scan')}
-              style={[
-                styles.scanShortcut,
-                isCompact ? styles.scanShortcutCompact : null,
-                { backgroundColor: theme.primary },
-              ]}>
-              <Ionicons name="barcode-outline" size={16} color={theme.primaryText} />
-              <Text style={[styles.scanShortcutText, { color: theme.primaryText }]}>Scan</Text>
+              <Ionicons name="shield-checkmark-outline" size={16} color={theme.textSecondary} />
             </Pressable>
           </View>
         </View>
 
-        <View
-          style={[
-            styles.locationBar,
-            { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-          ]}>
-          <View style={styles.locationLeft}>
-            <Ionicons name="location-outline" size={17} color={theme.primary} />
-            <Text style={[styles.plzPrefix, { color: theme.textSecondary }]}>PLZ</Text>
-            <TextInput
-              value={postalCode}
-              onChangeText={(txt) => setPostalCode(txt.replace(/\D/g, '').slice(0, 5))}
-              keyboardType="number-pad"
-              maxLength={5}
-              style={[styles.plzInput, { color: theme.text }]}
-              accessibilityLabel="Postleitzahl"
-            />
-            {loadingLocation ? (
-              <ActivityIndicator size="small" color={theme.primary} />
-            ) : (
-              <Text style={[styles.cityLabel, { color: theme.textSecondary }]} numberOfLines={1}>
-                {cityName}
-              </Text>
-            )}
-            <Pressable
-              onPress={handleLocateMe}
-              style={[styles.gpsPill, { backgroundColor: theme.backgroundSelected }]}>
-              {locating ? (
-                <ActivityIndicator size="small" color={theme.primary} />
-              ) : (
-                <>
-                  <Ionicons name="navigate-outline" size={14} color={theme.primary} />
-                  <Text style={[styles.gpsText, { color: theme.primary }]}>GPS</Text>
-                </>
-              )}
-            </Pressable>
-          </View>
-
-          <View style={styles.radiusGroup}>
-            {(isPro ? PRO_RADIUS_OPTIONS : STANDARD_RADIUS_OPTIONS).map((km) => {
-              const active = radiusKm === km;
-              return (
-                <Pressable
-                  key={km}
-                  onPress={() => setRadiusKm(km)}
-                  style={[
-                    styles.radiusChip,
-                    {
-                      backgroundColor: active ? theme.primary : theme.background,
-                    },
-                  ]}>
-                  <Text
-                    style={[
-                      styles.radiusText,
-                      { color: active ? theme.primaryText : theme.textSecondary },
-                    ]}>
-                    {km} km
-                  </Text>
-                </Pressable>
-              );
-            })}
-            {!isPro ? (
-              <Pressable
-                onPress={() => router.push('/pro')}
-                style={[styles.proRadiusPill, { backgroundColor: theme.backgroundSelected }]}>
-                <Ionicons name="sparkles" size={11} color={theme.primary} />
-                <Text style={[styles.proRadiusText, { color: theme.primary }]}>Pro 50 km</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
-
+        {/* Hero Search Pill with Integrated Scan Trigger */}
         <View
           style={[
             styles.searchBox,
+            Elevation.card,
             { backgroundColor: theme.backgroundElement, borderColor: theme.border },
           ]}>
-          <Ionicons name="search" size={18} color={theme.textSecondary} />
+          <Ionicons name="search" size={18} color={theme.textTertiary} />
           <TextInput
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={handleEanSearchIfNumeric}
-            placeholder="Produkt, Marke oder EAN..."
-            placeholderTextColor={theme.textSecondary}
+            placeholder="Produkt, Marke oder EAN suchen…"
+            placeholderTextColor={theme.textTertiary}
             style={[styles.searchInput, { color: theme.text }]}
             returnKeyType="search"
           />
           {searchingLive ? (
             <ActivityIndicator size="small" color={theme.primary} />
           ) : query.length > 0 ? (
-            <Pressable onPress={() => setQuery('')}>
-              <Ionicons name="close-circle" size={18} color={theme.textSecondary} />
+            <Pressable onPress={() => setQuery('')} hitSlop={8}>
+              <Ionicons name="close-circle" size={18} color={theme.textTertiary} />
             </Pressable>
           ) : null}
+
+          <Pressable
+            onPress={() => router.push('/scan')}
+            accessibilityLabel="Barcode oder Kassenbon scannen"
+            style={({ pressed }) => [
+              styles.inlineScanBtn,
+              { backgroundColor: theme.backgroundSelected, opacity: pressed ? 0.75 : 1 },
+            ]}>
+            <Ionicons name="scan-outline" size={17} color={theme.primary} />
+          </Pressable>
         </View>
 
+        {/* Clean Borderless Category Pills */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -418,17 +372,17 @@ export default function DiscoverScreen() {
                     void ensureCategoryCatalogLoaded(category);
                   }
                 }}
-                style={[
+                style={({ pressed }) => [
                   styles.categoryPill,
                   {
-                    backgroundColor: active ? theme.primary : theme.backgroundElement,
-                    borderColor: active ? theme.primary : theme.border,
+                    backgroundColor: active ? theme.text : theme.backgroundMuted,
+                    opacity: pressed ? 0.8 : 1,
                   },
                 ]}>
                 <Text
                   style={[
                     styles.categoryText,
-                    { color: active ? theme.primaryText : theme.text },
+                    { color: active ? theme.backgroundElement : theme.textSecondary },
                   ]}>
                   {category}
                 </Text>
@@ -437,20 +391,11 @@ export default function DiscoverScreen() {
           })}
         </ScrollView>
 
-        <View style={styles.catalogMetaRow}>
-          <Text style={[styles.catalogMetaText, { color: theme.textSecondary }]}>
-            {query.trim()
-              ? `${filteredProducts.length} Treffer (${catalogTotalCount.toLocaleString('de-DE')} Produkte mit Preis)`
-              : `${selectedCategory === 'Alle' ? 'Gesamtkatalog' : selectedCategory}: ${filteredProducts.length.toLocaleString('de-DE')} von ${categoryInfo.totalCount.toLocaleString('de-DE')} mit Preis`}
+        {query.trim().length > 0 ? (
+          <Text style={[styles.searchCountLine, { color: theme.textSecondary }]}>
+            {filteredProducts.length} Treffer in {cityName} ({radiusKm} km)
           </Text>
-          {!query.trim() && categoryInfo.hasMore ? (
-            <Pressable onPress={() => void loadMoreCatalogProducts(selectedCategory)}>
-              <Text style={[styles.catalogLoadLink, { color: theme.primary }]}>
-                {loadingMoreProducts ? 'Lädt…' : '+30 laden'}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
+        ) : null}
 
         <FlatList
           data={filteredProducts}
@@ -477,16 +422,28 @@ export default function DiscoverScreen() {
                       (o.distanceKm === null || o.distanceKm <= radiusKm)
                   )
                 );
-              if (!showDeals && !showRegionBanner) return undefined;
+
               return (
                 <View style={styles.listHeaderWrap}>
                   {showDeals ? (
                     <View style={styles.dealsSection}>
-                      <View style={styles.dealsTitleRow}>
-                        <Ionicons name="flame" size={16} color={theme.primary} />
-                        <Text style={[styles.dealsTitle, { color: theme.text }]}>
-                          Top-Deals heute in {cityName}
+                      <View style={styles.sectionHeaderRow}>
+                        <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                          Top-Deals in {cityName}
                         </Text>
+                        {!isPro ? (
+                          <Pressable
+                            onPress={() => router.push('/pro')}
+                            style={[
+                              styles.proChipSmall,
+                              { backgroundColor: theme.backgroundSelected },
+                            ]}>
+                            <Ionicons name="sparkles" size={11} color={theme.primary} />
+                            <Text style={[styles.proChipSmallText, { color: theme.primary }]}>
+                              50 km Radar
+                            </Text>
+                          </Pressable>
+                        ) : null}
                       </View>
                       <ScrollView
                         horizontal
@@ -498,11 +455,13 @@ export default function DiscoverScreen() {
                             <Pressable
                               key={deal.product.id}
                               onPress={() => router.push(`/product/${deal.product.id}`)}
-                              style={[
+                              style={({ pressed }) => [
                                 styles.dealCard,
+                                Elevation.card,
                                 {
                                   backgroundColor: theme.backgroundElement,
                                   borderColor: theme.border,
+                                  opacity: pressed ? 0.92 : 1,
                                 },
                               ]}>
                               <View style={styles.dealTopRow}>
@@ -520,17 +479,18 @@ export default function DiscoverScreen() {
                                     e.stopPropagation();
                                     addToBasket(deal.product.id, 1);
                                   }}
+                                  hitSlop={6}
                                   style={[
                                     styles.dealAddBtn,
                                     {
                                       backgroundColor:
-                                        qty > 0 ? theme.primary : theme.backgroundSelected,
+                                        qty > 0 ? theme.primary : theme.backgroundMuted,
                                     },
                                   ]}>
                                   <Text
                                     style={[
                                       styles.dealAddBtnText,
-                                      { color: qty > 0 ? theme.primaryText : theme.primary },
+                                      { color: qty > 0 ? theme.primaryText : theme.text },
                                     ]}>
                                     {qty > 0 ? `${qty}×` : '+'}
                                   </Text>
@@ -538,11 +498,17 @@ export default function DiscoverScreen() {
                               </View>
                               <View style={styles.dealBodyRow}>
                                 {deal.product.imageUrl ? (
-                                  <Image
-                                    source={{ uri: deal.product.imageUrl }}
-                                    style={[styles.dealThumb, { backgroundColor: theme.background }]}
-                                    contentFit="contain"
-                                  />
+                                  <View
+                                    style={[
+                                      styles.dealThumbWrap,
+                                      { backgroundColor: theme.backgroundMuted },
+                                    ]}>
+                                    <Image
+                                      source={{ uri: deal.product.imageUrl }}
+                                      style={styles.dealThumb}
+                                      contentFit="contain"
+                                    />
+                                  </View>
                                 ) : null}
                                 <View style={styles.dealInfo}>
                                   <Text
@@ -570,19 +536,23 @@ export default function DiscoverScreen() {
                       onPress={() => router.push('/scan')}
                       style={[
                         styles.regionBanner,
-                        { backgroundColor: theme.backgroundSelected, borderColor: theme.primary },
+                        { backgroundColor: theme.backgroundSelected },
                       ]}>
                       <Ionicons name="sparkles-outline" size={18} color={theme.primary} />
                       <View style={styles.regionBannerTextWrap}>
                         <Text style={[styles.regionBannerTitle, { color: theme.text }]}>
-                          {cityName} ({postalCode}) · {radiusKm} km Umkreis
+                          {cityName} · {radiusKm} km Umkreis
                         </Text>
                         <Text style={[styles.regionBannerSub, { color: theme.textSecondary }]}>
-                          Online-Preise aktiv · Noch keine lokalen Meldungen hier – scanne einen Kassenbon oder melde einen Regalpreis!
+                          Online-Preise aktiv. Scanne einen Kassenbon, um lokale Filialpreise hinzuzufügen.
                         </Text>
                       </View>
                     </Pressable>
                   ) : null}
+
+                  <Text style={[styles.feedHeading, { color: theme.text }]}>
+                    {selectedCategory === 'Alle' ? 'Preisvergleich' : selectedCategory}
+                  </Text>
                 </View>
               );
             })()
@@ -597,7 +567,7 @@ export default function DiscoverScreen() {
             />
           )}
           ListFooterComponent={
-            <View style={{ gap: 12 }}>
+            <View style={styles.footerWrap}>
               {!query.trim() && categoryInfo.hasMore ? (
                 <Pressable
                   onPress={() => void loadMoreCatalogProducts(selectedCategory)}
@@ -609,7 +579,7 @@ export default function DiscoverScreen() {
                     <ActivityIndicator size="small" color={theme.primary} />
                   ) : (
                     <Text style={[styles.loadMoreBtnText, { color: theme.primary }]}>
-                      Weitere 30 von {categoryInfo.totalCount.toLocaleString('de-DE')} Produkten laden
+                      Weitere 30 Produkte laden ({categoryInfo.totalCount.toLocaleString('de-DE')})
                     </Text>
                   )}
                 </Pressable>
@@ -621,13 +591,15 @@ export default function DiscoverScreen() {
             <View
               style={[
                 styles.emptyState,
+                Elevation.card,
                 { backgroundColor: theme.backgroundElement, borderColor: theme.border },
               ]}>
+              <Ionicons name="search-outline" size={28} color={theme.textTertiary} />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>
-                Kein Treffer in der lokalen Liste
+                Kein Treffer in dieser Auswahl
               </Text>
               <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-                Tippe eine 8- bis 13-stellige EAN ein oder nutze den Barcode-Scanner für eine Live-Abfrage.
+                Tippe eine 8- bis 13-stellige EAN ein oder nutze den Scanner für eine Live-Abfrage.
               </Text>
               {query.replace(/\D/g, '').length >= 8 ? (
                 <Pressable
@@ -637,7 +609,7 @@ export default function DiscoverScreen() {
                     <ActivityIndicator color={theme.primaryText} />
                   ) : (
                     <Text style={[styles.lookupBtnText, { color: theme.primaryText }]}>
-                      EAN live bei Open Food Facts suchen
+                      EAN live suchen
                     </Text>
                   )}
                 </Pressable>
@@ -646,6 +618,21 @@ export default function DiscoverScreen() {
           }
         />
       </View>
+
+      <LocationSheetModal
+        visible={showLocationSheet}
+        postalCode={postalCode}
+        cityName={cityName}
+        radiusKm={radiusKm}
+        isPro={isPro}
+        locating={locating}
+        loadingLocation={loadingLocation}
+        onChangePostalCode={setPostalCode}
+        onChangeRadius={setRadiusKm}
+        onDetectGps={() => void handleLocateMe()}
+        onOpenPro={() => router.push('/pro')}
+        onClose={() => setShowLocationSheet(false)}
+      />
 
       <WelcomeOnboardingModal
         visible={showOnboarding}
@@ -668,7 +655,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MaxContentWidth,
     paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.two,
+    paddingTop: 10,
     gap: 12,
   },
   topHeader: {
@@ -677,147 +664,63 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  logoTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  scanShortcut: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: 999,
-    flexShrink: 0,
-  },
-  scanShortcutCompact: {
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-  },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     flexShrink: 0,
   },
-  headerActionsCompact: {
+  locationTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 5,
-  },
-  legalBtn: {
-    width: 38,
-    height: 38,
+    height: 34,
+    paddingHorizontal: 10,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexShrink: 1,
+  },
+  locationTriggerText: {
+    fontSize: 12,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    maxWidth: 138,
+  },
+  iconAction: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
-  legalBtnCompact: {
-    width: 34,
-    height: 34,
-  },
-  scanShortcutText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  locationBar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    rowGap: 6,
-    columnGap: 6,
-  },
-  locationLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  plzPrefix: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  plzInput: {
-    fontSize: 14,
-    fontWeight: '700',
-    width: 50,
-    paddingVertical: 2,
-  },
-  cityLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    flexShrink: 1,
-    maxWidth: 110,
-  },
-  gpsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    flexShrink: 0,
-  },
-  gpsText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  radiusGroup: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 4,
-    flexShrink: 1,
-  },
-  proRadiusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  proRadiusText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  radiusChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  radiusText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 8,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingLeft: 14,
+    paddingRight: 7,
+    gap: 9,
   },
   searchInput: {
     flex: 1,
     fontSize: 15,
+    fontWeight: '500',
+    minWidth: 0,
+  },
+  inlineScanBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   categoryScroll: {
     flexGrow: 0,
     flexShrink: 0,
-    minHeight: 40,
   },
   categoryRow: {
     gap: 8,
@@ -825,103 +728,52 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   categoryPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
     borderRadius: 999,
-    borderWidth: 1,
   },
   categoryText: {
     fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: -0.1,
+  },
+  searchCountLine: {
+    fontSize: 12,
     fontWeight: '600',
+    paddingHorizontal: 4,
   },
   listContent: {
-    gap: 12,
-    paddingBottom: 24,
-  },
-  emptyState: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 20,
-    alignItems: 'center',
-    gap: 8,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  lookupBtn: {
-    marginTop: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  lookupBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  regionBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
+    paddingBottom: BottomTabInset + 16,
   },
-  regionBannerTextWrap: {
-    flex: 1,
-    gap: 2,
+  listHeaderWrap: {
+    gap: 14,
+    marginTop: 2,
   },
-  regionBannerTitle: {
-    fontSize: 13,
-    fontWeight: '700',
+  dealsSection: {
+    gap: 10,
   },
-  regionBannerSub: {
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  catalogMetaRow: {
+  sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 2,
-  },
-  catalogMetaText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  catalogLoadLink: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  loadMoreBtn: {
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingVertical: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadMoreBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  listHeaderWrap: {
-    gap: 12,
-  },
-  dealsSection: {
     gap: 8,
   },
-  dealsTitleRow: {
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  proChipSmall: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
-  dealsTitle: {
-    fontSize: 15,
+  proChipSmallText: {
+    fontSize: 11,
     fontWeight: '800',
   },
   dealsScrollRow: {
@@ -929,16 +781,11 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   dealCard: {
-    width: 214,
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 11,
-    gap: 8,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    width: 204,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 12,
+    gap: 9,
   },
   dealTopRow: {
     flexDirection: 'row',
@@ -953,12 +800,13 @@ const styles = StyleSheet.create({
   dealSavingText: {
     fontSize: 11,
     fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   dealAddBtn: {
-    minWidth: 26,
-    height: 26,
-    borderRadius: 999,
-    paddingHorizontal: 7,
+    minWidth: 28,
+    height: 28,
+    borderRadius: 14,
+    paddingHorizontal: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -969,24 +817,101 @@ const styles = StyleSheet.create({
   dealBodyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 10,
+  },
+  dealThumbWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 10,
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   dealThumb: {
-    width: 38,
-    height: 38,
-    borderRadius: 8,
+    width: '100%',
+    height: '100%',
   },
   dealInfo: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   dealName: {
     fontSize: 13,
     fontWeight: '700',
     lineHeight: 17,
+    letterSpacing: -0.1,
   },
   dealPrice: {
     fontSize: 13,
     fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  regionBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 18,
+    padding: 13,
+  },
+  regionBannerTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  regionBannerTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  regionBannerSub: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  feedHeading: {
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    paddingTop: 2,
+  },
+  footerWrap: {
+    gap: 12,
+    marginTop: 6,
+  },
+  loadMoreBtn: {
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadMoreBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  emptyState: {
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 24,
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  emptySubtitle: {
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+  lookupBtn: {
+    marginTop: 6,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 14,
+  },
+  lookupBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

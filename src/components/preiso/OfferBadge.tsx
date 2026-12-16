@@ -1,42 +1,44 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { useTheme } from '@/hooks/use-theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import type { PriceSource } from '@/types/preiso';
 
-const SOURCE_CONFIG: Record<PriceSource, { label: string; bgLight: string; textLight: string; bgDark: string; textDark: string }> = {
+const SOURCE_CONFIG: Record<
+  PriceSource,
+  { label: string; bgLight: string; textLight: string; bgDark: string; textDark: string }
+> = {
   prospekt: {
     label: 'Prospekt',
-    bgLight: '#FEF3C7',
-    textLight: '#92400E',
-    bgDark: '#451A03',
+    bgLight: 'rgba(217, 119, 6, 0.10)',
+    textLight: '#B45309',
+    bgDark: 'rgba(251, 191, 36, 0.15)',
     textDark: '#FCD34D',
   },
   community_bon: {
     label: 'Kassenbon',
-    bgLight: '#DCFCE7',
-    textLight: '#166534',
-    bgDark: '#052E16',
-    textDark: '#4ADE80',
+    bgLight: 'rgba(5, 150, 105, 0.10)',
+    textLight: '#047857',
+    bgDark: 'rgba(16, 185, 129, 0.16)',
+    textDark: '#34D399',
   },
   community_scan: {
     label: 'Regal-Scan',
-    bgLight: '#E0F2FE',
-    textLight: '#075985',
-    bgDark: '#082F49',
-    textDark: '#38BDF8',
+    bgLight: 'rgba(37, 99, 235, 0.10)',
+    textLight: '#1D4ED8',
+    bgDark: 'rgba(96, 165, 250, 0.16)',
+    textDark: '#93C5FD',
   },
   online_feed: {
     label: 'Online',
-    bgLight: '#EDE9FE',
-    textLight: '#5B21B6',
-    bgDark: '#2E1065',
+    bgLight: 'rgba(124, 58, 237, 0.10)',
+    textLight: '#6D28D9',
+    bgDark: 'rgba(167, 139, 250, 0.16)',
     textDark: '#C4B5FD',
   },
 };
 
 export function OfferBadge({ source }: { source: PriceSource }) {
-  const theme = useTheme();
-  const isDark = theme.background === '#0B1220';
+  const isDark = useColorScheme() === 'dark';
   const cfg = SOURCE_CONFIG[source];
 
   return (
@@ -58,5 +60,6 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 11,
     fontWeight: '700',
+    letterSpacing: 0.1,
   },
 });

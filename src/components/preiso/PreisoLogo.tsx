@@ -11,8 +11,8 @@ interface PreisoLogoProps {
 }
 
 export function PreisoLogo({
-  size = 42,
-  showSubtitle = true,
+  size = 36,
+  showSubtitle = false,
   compact = false,
   isPro = false,
 }: PreisoLogoProps) {
@@ -26,19 +26,24 @@ export function PreisoLogo({
           {
             width: size,
             height: size,
-            borderRadius: size * 0.28,
-            borderColor: 'rgba(16, 185, 129, 0.35)',
+            borderRadius: Math.round(size * 0.3),
+            borderColor: 'rgba(16, 185, 129, 0.25)',
           },
         ]}>
         <Image
           source={require('@/assets/images/preiso-mark.png')}
-          style={{ width: '100%', height: '100%', borderRadius: size * 0.26 }}
+          style={{ width: '100%', height: '100%', borderRadius: Math.round(size * 0.28) }}
           contentFit="cover"
         />
       </View>
       <View style={styles.textWrap}>
         <View style={styles.wordmarkRow}>
-          <Text style={[styles.wordmark, compact ? styles.wordmarkCompact : null, { color: theme.text }]}>
+          <Text
+            style={[
+              styles.wordmark,
+              compact ? styles.wordmarkCompact : null,
+              { color: theme.text },
+            ]}>
             Preiso
           </Text>
           {isPro ? (
@@ -51,7 +56,11 @@ export function PreisoLogo({
         </View>
         {showSubtitle ? (
           <Text
-            style={[styles.subtitle, compact ? styles.subtitleCompact : null, { color: theme.textSecondary }]}
+            style={[
+              styles.subtitle,
+              compact ? styles.subtitleCompact : null,
+              { color: theme.textSecondary },
+            ]}
             numberOfLines={1}
             ellipsizeMode="tail">
             {compact ? 'Lokal & Online' : 'Lokal vor Ort & Online inkl. Versand'}
@@ -64,12 +73,11 @@ export function PreisoLogo({
 
 const styles = StyleSheet.create({
   row: {
-    flex: 1,
     flexShrink: 1,
     minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    gap: 10,
   },
   rowCompact: {
     gap: 8,
@@ -79,14 +87,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     overflow: 'hidden',
     backgroundColor: '#0B1220',
-    shadowColor: '#0E9F6E',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
-    shadowRadius: 8,
-    elevation: 4,
   },
   textWrap: {
-    flex: 1,
     minWidth: 0,
     gap: 1,
   },
@@ -96,18 +98,18 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   wordmark: {
-    fontSize: 24,
-    fontWeight: '900',
+    fontSize: 22,
+    fontWeight: '800',
     letterSpacing: -0.7,
   },
   wordmarkCompact: {
-    fontSize: 21,
+    fontSize: 20,
   },
   pulseDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    marginTop: 5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginTop: 4,
   },
   proPill: {
     paddingHorizontal: 6,
@@ -121,10 +123,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   subtitle: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '500',
   },
   subtitleCompact: {
-    fontSize: 11,
+    fontSize: 10,
   },
 });

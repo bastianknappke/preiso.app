@@ -16,7 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdBanner } from '@/components/preiso/AdBanner';
 import { OfferBadge } from '@/components/preiso/OfferBadge';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePreiso } from '@/context/preiso-store';
 import { useTheme } from '@/hooks/use-theme';
 import { formatEuro, getBestOffer, getOfferForStore, getOfferTotalPrice } from '@/services/basket-optimizer';
@@ -1142,24 +1142,26 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.two,
-    paddingBottom: 32,
-    gap: 16,
+    paddingTop: 12,
+    paddingBottom: BottomTabInset + 16,
+    gap: 14,
   },
   header: {
     gap: 2,
   },
   title: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: '800',
+    letterSpacing: -0.6,
   },
   subtitle: {
     fontSize: 13,
+    fontWeight: '500',
   },
   smartCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: Spacing.three,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
     gap: 10,
   },
   smartHeaderRow: {
@@ -1289,9 +1291,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   itemCard: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
     gap: 8,
   },
   itemRow: {
@@ -1371,9 +1373,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   heroCard: {
-    borderRadius: 18,
-    borderWidth: 1.5,
-    padding: Spacing.three,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 18,
     gap: 8,
   },
   heroTop: {
@@ -1398,6 +1400,8 @@ const styles = StyleSheet.create({
   heroTotal: {
     fontSize: 32,
     fontWeight: '800',
+    letterSpacing: -0.8,
+    fontVariant: ['tabular-nums'],
   },
   heroDesc: {
     fontSize: 13,
@@ -1477,9 +1481,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
     gap: 10,
   },
   rankLeft: {

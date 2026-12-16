@@ -19,7 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { StorePicker } from '@/components/preiso/StorePicker';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, Elevation, MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePreiso } from '@/context/preiso-store';
 import { useTheme } from '@/hooks/use-theme';
 import { formatEuro } from '@/services/basket-optimizer';
@@ -263,34 +263,36 @@ export default function ScanScreen() {
         style={styles.scroll}
         showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: theme.text }]}>Preiso Scanner</Text>
+          <Text style={[styles.title, { color: theme.text }]}>Scanner</Text>
           <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-            Barcode am Regal prüfen oder Kassenbon mit der Community teilen
+            Barcode prüfen oder Kassenbon mit KI erfassen
           </Text>
         </View>
 
         <View
           style={[
             styles.modeSwitch,
-            { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+            { backgroundColor: theme.backgroundMuted },
           ]}>
           <Pressable
             onPress={() => setMode('barcode')}
             style={[
               styles.modeBtn,
-              mode === 'barcode' ? { backgroundColor: theme.primary } : null,
+              mode === 'barcode'
+                ? [Elevation.card, { backgroundColor: theme.backgroundElement }]
+                : null,
             ]}>
             <Ionicons
               name="barcode-outline"
-              size={18}
-              color={mode === 'barcode' ? theme.primaryText : theme.text}
+              size={17}
+              color={mode === 'barcode' ? theme.primary : theme.textSecondary}
             />
             <Text
               style={[
                 styles.modeBtnText,
-                { color: mode === 'barcode' ? theme.primaryText : theme.text },
+                { color: mode === 'barcode' ? theme.text : theme.textSecondary },
               ]}>
-              Barcode-Scan
+              Barcode
             </Text>
           </Pressable>
 
@@ -298,19 +300,21 @@ export default function ScanScreen() {
             onPress={() => setMode('receipt')}
             style={[
               styles.modeBtn,
-              mode === 'receipt' ? { backgroundColor: theme.primary } : null,
+              mode === 'receipt'
+                ? [Elevation.card, { backgroundColor: theme.backgroundElement }]
+                : null,
             ]}>
             <Ionicons
               name="receipt-outline"
-              size={18}
-              color={mode === 'receipt' ? theme.primaryText : theme.text}
+              size={17}
+              color={mode === 'receipt' ? theme.primary : theme.textSecondary}
             />
             <Text
               style={[
                 styles.modeBtnText,
-                { color: mode === 'receipt' ? theme.primaryText : theme.text },
+                { color: mode === 'receipt' ? theme.text : theme.textSecondary },
               ]}>
-              Kassenbon-Scan
+              Kassenbon (KI)
             </Text>
           </Pressable>
         </View>
@@ -729,7 +733,7 @@ export default function ScanScreen() {
                     style={[styles.secondaryBtn, styles.flexBtn, { backgroundColor: theme.backgroundSelected }]}>
                     <Ionicons name="receipt-outline" size={16} color={theme.primary} />
                     <Text style={[styles.secondaryBtnText, { color: theme.primary }]}>
-                      In „Bons &amp; Alarme“ ansehen
+                      Im Spar-Hub ansehen
                     </Text>
                   </Pressable>
                 </View>
@@ -753,24 +757,25 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.two,
-    paddingBottom: 32,
+    paddingTop: 12,
+    paddingBottom: BottomTabInset + 16,
     gap: 14,
   },
   header: {
     gap: 2,
   },
   title: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: '800',
+    letterSpacing: -0.6,
   },
   subtitle: {
     fontSize: 13,
+    fontWeight: '500',
   },
   modeSwitch: {
     flexDirection: 'row',
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: 16,
     padding: 4,
     gap: 4,
   },
@@ -780,8 +785,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 10,
-    borderRadius: 10,
+    height: 40,
+    borderRadius: 12,
   },
   modeBtnText: {
     fontSize: 14,
@@ -791,9 +796,9 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   cameraBox: {
-    height: 240,
-    borderRadius: 18,
-    borderWidth: 1,
+    height: 230,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
     justifyContent: 'center',
   },
@@ -815,9 +820,9 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   card: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: Spacing.three,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
     gap: 10,
   },
   cardTitle: {

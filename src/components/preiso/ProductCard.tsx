@@ -2,8 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { OfferBadge } from '@/components/preiso/OfferBadge';
-import { Spacing } from '@/constants/theme';
+import { Elevation } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatEuro, getBestOffer, getOfferTotalPrice } from '@/services/basket-optimizer';
 import type { ProductItem } from '@/types/preiso';
@@ -16,6 +15,10 @@ interface ProductCardProps {
   onAddToBasket: () => void;
 }
 
+/**
+ * Calm, high-clarity 2030 product comparison row showing 4 essential anchors:
+ * thumbnail, product title, primary best price, and subtle secondary channel comparison.
+ */
 export function ProductCard({
   product,
   radiusKm,
@@ -29,280 +32,213 @@ export function ProductCard({
   const overallBest = getBestOffer(product, 'all', radiusKm);
   const localTotal = bestLocal ? getOfferTotalPrice(bestLocal) : null;
   const onlineTotal = bestOnline ? getOfferTotalPrice(bestOnline) : null;
+  const bestTotal = overallBest ? getOfferTotalPrice(overallBest) : null;
+
   const savingsDiff =
     localTotal !== null && onlineTotal !== null
       ? Number(Math.abs(localTotal - onlineTotal).toFixed(2))
       : 0;
-  const savingsLabel =
-    savingsDiff >= 0.1 && localTotal !== null && onlineTotal !== null
-      ? localTotal < onlineTotal
-        ? `Spare ${formatEuro(savingsDiff)} vor Ort`
-        : `Spare ${formatEuro(savingsDiff)} online`
-      : null;
+
+  const isBestLocal = Boolean(bestLocal && overallBest?.id === bestLocal.id);
+  const bestWhereLabel = overallBest
+    ? overallBest.storeType === 'online'
+      ? `${overallBest.storeName} · Online`
+      : overallBest.distanceKm !== null
+        ? `${overallBest.storeName} · ${overallBest.distanceKm.toFixed(1).replace('.', ',')} km`
+        : overallBest.storeName
+    : '';
+
+  const secondaryLine = (() => {
+    if (isBestLocal && bestOnline && onlineTotal !== null) {
+      return `Online inkl. Versand ${formatEuro(onlineTotal)} · ${bestOnline.storeName}`;
+    }
+    if (!isBestLocal && bestLocal && localTotal !== null) {
+      return `Vor Ort ${formatEuro(localTotal)} · ${bestLocal.storeName}`;
+    }
+    if (bestOnline && !bestLocal) {
+      return 'Online-Vergleich · Noch kein Lokalpreis hier';
+    }
+    if (bestLocal && !bestOnline) {
+      return 'Lokaler Filialpreis in deiner Nähe';
+    }
+    return 'Tippen für alle Angebote & Preisverlauf';
+  })();
 
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
+        Elevation.card,
         {
           backgroundColor: theme.backgroundElement,
           borderColor: theme.border,
-          opacity: pressed ? 0.92 : 1,
+          transform: [{ scale: pressed ? 0.992 : 1 }],
         },
       ]}>
-      <View style={styles.headerRow}>
+      <View style={[styles.thumbWrap, { backgroundColor: theme.backgroundMuted }]}>
         {product.imageUrl ? (
-          <Image
-            source={{ uri: product.imageUrl }}
-            style={[styles.thumb, { backgroundColor: theme.background }]}
-            contentFit="contain"
-          />
-        ) : null}
-        <View style={styles.titleBlock}>
-          <Text style={[styles.brandText, { color: theme.primary }]}>
-            {product.brand} · {product.category}
-          </Text>
-          <Text style={[styles.nameText, { color: theme.text }]} numberOfLines={2}>
-            {product.name}
-          </Text>
-          <Text style={[styles.metaText, { color: theme.textSecondary }]} numberOfLines={1}>
-            {product.packageSize} · EAN {product.ean}
-          </Text>
-          {savingsLabel ? (
-            <View style={[styles.savingsChip, { backgroundColor: theme.backgroundSelected }]}>
-              <Ionicons name="trending-down" size={12} color={theme.primary} />
-              <Text style={[styles.savingsChipText, { color: theme.primary }]}>
-                {savingsLabel}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-
-        <Pressable
-          onPress={(e) => {
-            e.stopPropagation();
-            onAddToBasket();
-          }}
-          style={[
-            styles.basketBtn,
-            {
-              backgroundColor: basketQty > 0 ? theme.primary : theme.backgroundSelected,
-            },
-          ]}>
-          <Ionicons
-            name={basketQty > 0 ? 'checkbox' : 'add'}
-            size={16}
-            color={basketQty > 0 ? theme.primaryText : theme.primary}
-          />
-          <Text
-            style={[
-              styles.basketBtnText,
-              { color: basketQty > 0 ? theme.primaryText : theme.primary },
-            ]}>
-            {basketQty > 0 ? `${basketQty}×` : 'Einkaufszettel'}
-          </Text>
-        </Pressable>
+          <Image source={{ uri: product.imageUrl }} style={styles.thumb} contentFit="contain" />
+        ) : (
+          <Ionicons name="pricetag-outline" size={22} color={theme.textTertiary} />
+        )}
       </View>
 
-      <View style={styles.compareGrid}>
-        <View
-          style={[
-            styles.priceBox,
-            {
-              backgroundColor:
-                bestLocal && overallBest?.id === bestLocal.id
-                  ? theme.backgroundSelected
-                  : theme.background,
-              borderColor:
-                bestLocal && overallBest?.id === bestLocal.id ? theme.primary : theme.border,
-            },
-          ]}>
-          <View style={styles.priceBoxHeader}>
-            <Text
-              style={[
-                styles.boxLabel,
-                {
-                  color:
-                    bestLocal && overallBest?.id === bestLocal.id
-                      ? theme.primary
-                      : theme.textSecondary,
-                },
-              ]}>
-              {bestLocal && overallBest?.id === bestLocal.id ? '✓ Lokal heute' : 'Lokal heute'}
-            </Text>
-            {bestLocal ? <OfferBadge source={bestLocal.source} /> : null}
-          </View>
-          {bestLocal ? (
-            <>
-              <Text style={[styles.priceValue, { color: theme.text }]}>
-                {formatEuro(getOfferTotalPrice(bestLocal))}
-              </Text>
-              <Text style={[styles.storeCaption, { color: theme.textSecondary }]} numberOfLines={1}>
-                {bestLocal.storeName} ·{' '}
-                {bestLocal.distanceKm !== null
-                  ? `${bestLocal.distanceKm.toFixed(1).replace('.', ',')} km`
-                  : 'vor Ort'}
-              </Text>
-            </>
-          ) : (
-            <Text style={[styles.emptyValue, { color: theme.textSecondary }]}>
-              Noch kein Lokalpreis
-            </Text>
-          )}
-        </View>
+      <View style={styles.body}>
+        <Text style={[styles.eyebrow, { color: theme.textSecondary }]} numberOfLines={1}>
+          {product.brand} · {product.packageSize}
+        </Text>
 
-        <View
-          style={[
-            styles.priceBox,
-            {
-              backgroundColor:
-                bestOnline && overallBest?.id === bestOnline.id
-                  ? theme.backgroundSelected
-                  : theme.background,
-              borderColor:
-                bestOnline && overallBest?.id === bestOnline.id ? theme.primary : theme.border,
-            },
-          ]}>
-          <View style={styles.priceBoxHeader}>
-            <Text
-              style={[
-                styles.boxLabel,
-                {
-                  color:
-                    bestOnline && overallBest?.id === bestOnline.id
-                      ? theme.primary
-                      : theme.textSecondary,
-                },
-              ]}>
-              {bestOnline && overallBest?.id === bestOnline.id
-                ? '✓ Online inkl. Versand'
-                : 'Online inkl. Versand'}
+        <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>
+          {product.name}
+        </Text>
+
+        {overallBest && bestTotal !== null ? (
+          <View style={styles.heroPriceRow}>
+            <Text style={[styles.heroPrice, { color: theme.text }]}>
+              {formatEuro(bestTotal)}
             </Text>
-            {bestOnline ? <OfferBadge source={bestOnline.source} /> : null}
+            <Text style={[styles.heroStore, { color: theme.primary }]} numberOfLines={1}>
+              {bestWhereLabel}
+            </Text>
+            {savingsDiff >= 0.1 ? (
+              <View style={[styles.savePill, { backgroundColor: theme.backgroundSelected }]}>
+                <Text style={[styles.savePillText, { color: theme.primary }]}>
+                  -{formatEuro(savingsDiff)}
+                </Text>
+              </View>
+            ) : null}
           </View>
-          {bestOnline ? (
-            <>
-              <Text style={[styles.priceValue, { color: theme.text }]}>
-                {formatEuro(getOfferTotalPrice(bestOnline))}
-              </Text>
-              <Text style={[styles.storeCaption, { color: theme.textSecondary }]} numberOfLines={1}>
-                {bestOnline.storeName} · {bestOnline.deliveryEtaLabel ?? 'Versand'}
-              </Text>
-            </>
-          ) : (
-            <Text style={[styles.emptyValue, { color: theme.textSecondary }]}>
-              Kein Online-Treffer
-            </Text>
-          )}
-        </View>
+        ) : (
+          <Text style={[styles.emptyPrice, { color: theme.textSecondary }]}>
+            Tippen für Preisvergleich
+          </Text>
+        )}
+
+        <Text style={[styles.secondaryLine, { color: theme.textSecondary }]} numberOfLines={1}>
+          {secondaryLine}
+        </Text>
       </View>
+
+      <Pressable
+        onPress={(e) => {
+          e.stopPropagation();
+          onAddToBasket();
+        }}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={`${product.name} auf den Einkaufszettel`}
+        style={({ pressed }) => [
+          styles.addBtn,
+          basketQty > 0 ? styles.addBtnActive : null,
+          {
+            backgroundColor: basketQty > 0 ? theme.primary : theme.backgroundSelected,
+            opacity: pressed ? 0.8 : 1,
+          },
+        ]}>
+        {basketQty > 0 ? (
+          <Text style={[styles.addBtnQty, { color: theme.primaryText }]}>{basketQty}×</Text>
+        ) : (
+          <Ionicons name="add" size={20} color={theme.primary} />
+        )}
+      </Pressable>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: Spacing.three,
-    gap: Spacing.two,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: Spacing.two,
-  },
-  titleBlock: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  thumb: {
-    width: 48,
-    height: 48,
-    borderRadius: 10,
-  },
-  brandText: {
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  nameText: {
-    fontSize: 17,
-    fontWeight: '700',
-    lineHeight: 22,
-  },
-  metaText: {
-    fontSize: 12,
-  },
-  savingsChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    marginTop: 4,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 13,
   },
-  savingsChipText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  basketBtn: {
-    flexDirection: 'row',
+  thumbWrap: {
+    width: 62,
+    height: 62,
+    borderRadius: 15,
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 999,
+    justifyContent: 'center',
+    overflow: 'hidden',
+    padding: 5,
     flexShrink: 0,
   },
-  basketBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
+  thumb: {
+    width: '100%',
+    height: '100%',
   },
-  compareGrid: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-  },
-  priceBox: {
+  body: {
     flex: 1,
     minWidth: 0,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    padding: 10,
-    gap: 4,
+    gap: 3,
   },
-  priceBoxHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 4,
-  },
-  boxLabel: {
+  eyebrow: {
     fontSize: 11,
     fontWeight: '600',
+    letterSpacing: 0.15,
+  },
+  title: {
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 20,
+    letterSpacing: -0.2,
+  },
+  heroPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 2,
+  },
+  heroPrice: {
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    fontVariant: ['tabular-nums'],
+  },
+  heroStore: {
+    fontSize: 12,
+    fontWeight: '700',
     flexShrink: 1,
   },
-  priceValue: {
-    fontSize: 18,
-    fontWeight: '800',
+  savePill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
   },
-  storeCaption: {
-    fontSize: 12,
+  savePillText: {
+    fontSize: 11,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  emptyPrice: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  secondaryLine: {
+    fontSize: 11,
     fontWeight: '500',
   },
-  emptyValue: {
-    fontSize: 12,
-    paddingVertical: 8,
+  addBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  addBtnActive: {
+    width: 'auto',
+    minWidth: 40,
+    paddingHorizontal: 10,
+  },
+  addBtnQty: {
+    fontSize: 13,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
 });

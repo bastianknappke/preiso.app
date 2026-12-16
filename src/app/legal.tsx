@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 
 import { ScreenHeader } from '@/components/preiso/ScreenHeader';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Elevation, MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePreiso } from '@/context/preiso-store';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -348,8 +348,8 @@ const styles = StyleSheet.create({
   },
   tabSwitch: {
     flexDirection: 'row',
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 4,
     gap: 4,
   },
@@ -374,9 +374,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   card: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: Spacing.three,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 18,
     gap: 10,
   },
   warningBox: {

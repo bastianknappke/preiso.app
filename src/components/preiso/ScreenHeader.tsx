@@ -11,7 +11,7 @@ interface ScreenHeaderProps {
 }
 
 /**
- * SafeArea-aware top navigation bar for stack detail screens across iOS, Android, and Web.
+ * Quiet SafeArea top navigation bar for stack detail screens across iOS, Android, and Web.
  */
 export function ScreenHeader({ title }: ScreenHeaderProps) {
   const theme = useTheme();
@@ -30,7 +30,7 @@ export function ScreenHeader({ title }: ScreenHeaderProps) {
       edges={['top']}
       style={[
         styles.safe,
-        { backgroundColor: theme.backgroundElement, borderBottomColor: theme.border },
+        { backgroundColor: theme.background, borderBottomColor: theme.border },
       ]}>
       <View style={styles.bar}>
         <Pressable
@@ -40,9 +40,9 @@ export function ScreenHeader({ title }: ScreenHeaderProps) {
           hitSlop={8}
           style={({ pressed }) => [
             styles.backBtn,
-            { backgroundColor: theme.background, borderColor: theme.border, opacity: pressed ? 0.7 : 1 },
+            { backgroundColor: theme.backgroundMuted, opacity: pressed ? 0.7 : 1 },
           ]}>
-          <Ionicons name="arrow-back" size={18} color={theme.text} />
+          <Ionicons name="chevron-back" size={18} color={theme.text} />
           <Text style={[styles.backText, { color: theme.text }]}>Zurück</Text>
         </Pressable>
 
@@ -57,7 +57,7 @@ export function ScreenHeader({ title }: ScreenHeaderProps) {
           hitSlop={8}
           style={({ pressed }) => [
             styles.homeBtn,
-            { backgroundColor: theme.background, borderColor: theme.border, opacity: pressed ? 0.7 : 1 },
+            { backgroundColor: theme.backgroundMuted, opacity: pressed ? 0.7 : 1 },
           ]}>
           <Ionicons name="home-outline" size={18} color={theme.primary} />
         </Pressable>
@@ -68,7 +68,7 @@ export function ScreenHeader({ title }: ScreenHeaderProps) {
 
 const styles = StyleSheet.create({
   safe: {
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
   },
   bar: {
@@ -84,11 +84,10 @@ const styles = StyleSheet.create({
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    minHeight: 38,
+    gap: 3,
+    minHeight: 36,
     paddingHorizontal: 11,
     borderRadius: 999,
-    borderWidth: 1,
     flexShrink: 0,
   },
   backText: {
@@ -100,13 +99,13 @@ const styles = StyleSheet.create({
     minWidth: 0,
     fontSize: 16,
     fontWeight: '800',
+    letterSpacing: -0.3,
     textAlign: 'center',
   },
   homeBtn: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     borderRadius: 999,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,

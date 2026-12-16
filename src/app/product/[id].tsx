@@ -454,18 +454,18 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   card: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: Spacing.three,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
     gap: 10,
   },
   offerCard: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderRadius: 14,
-    borderWidth: 1.5,
-    padding: 12,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 14,
     gap: 10,
   },
   offerLeft: {
@@ -495,6 +495,7 @@ const styles = StyleSheet.create({
   offerTotal: {
     fontSize: 18,
     fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   offerShipping: {
     fontSize: 11,
