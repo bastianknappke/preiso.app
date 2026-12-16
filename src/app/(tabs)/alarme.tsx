@@ -277,18 +277,21 @@ export default function AlertsAndReceiptsScreen() {
               </View>
 
               <View style={styles.receiptItemsList}>
-                {receipt.items.slice(0, 3).map((item) => (
-                  <View
-                    key={item.id}
-                    style={[styles.receiptItemRow, { borderTopColor: theme.border }]}>
-                    <Text style={[styles.receiptItemName, { color: theme.text }]} numberOfLines={1}>
-                      {item.matchedName}
-                    </Text>
-                    <Text style={[styles.receiptItemPrice, { color: theme.textSecondary }]}>
-                      {formatEuro(item.paidPrice)}
-                    </Text>
-                  </View>
-                ))}
+                {receipt.items.slice(0, 4).map((item) => {
+                  const qty = item.quantity && item.quantity > 1 ? item.quantity : 1;
+                  return (
+                    <View
+                      key={item.id}
+                      style={[styles.receiptItemRow, { borderTopColor: theme.border }]}>
+                      <Text style={[styles.receiptItemName, { color: theme.text }]} numberOfLines={1}>
+                        {qty > 1 ? `${qty}× ${item.matchedName}` : item.matchedName}
+                      </Text>
+                      <Text style={[styles.receiptItemPrice, { color: theme.textSecondary }]}>
+                        {formatEuro(item.paidPrice)}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
             </View>
           ))}

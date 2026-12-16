@@ -65,6 +65,8 @@ export interface ReceiptLineItem {
   rawReceiptText: string;
   matchedProductId?: string;
   matchedName: string;
+  quantity?: number;
+  unitPrice?: number;
   paidPrice: number;
   bestKnownPrice?: number;
   bestKnownStore?: string;

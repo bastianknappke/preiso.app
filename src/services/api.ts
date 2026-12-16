@@ -128,7 +128,7 @@ export async function scanReceiptWithBackend(params: {
 }): Promise<{ receipt?: ScannedReceipt; error?: string; offline?: boolean }> {
   if (!API_BASE_URL) return { offline: true };
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 35000);
+  const timeout = setTimeout(() => controller.abort(), 45000);
   try {
     const res = await fetch(`${API_BASE_URL}/api/receipts/scan`, {
       method: 'POST',

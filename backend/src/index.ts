@@ -1125,6 +1125,8 @@ app.post('/api/receipts/scan', async (c) => {
     rawReceiptText: string;
     matchedProductId?: string;
     matchedName: string;
+    quantity: number;
+    unitPrice: number;
     paidPrice: number;
     bestKnownPrice?: number;
     bestKnownStore?: string;
@@ -1150,7 +1152,8 @@ app.post('/api/receipts/scan', async (c) => {
     ? await embedTexts(cleanItems.map((line) => line.rawText))
     : [];
 
-  for (let idx = 0; idx < cleanItems.length; idx++) {
+  // Process receipt lines in bounded parallel chunks so 25+ item receipts finish fast within Vercel limits
+  const resolveSingleLine = async (idx: number) => {
     const line = cleanItems[idx];
     const quantity = Number.isFinite(line.quantity) && line.quantity > 0 ? line.quantity : 1;
     let matchedProductId: string | undefined;
@@ -1160,7 +1163,7 @@ app.post('/api/receipts/scan', async (c) => {
     // 1. Semantic match via Neon pgvector (batch embedded once above)
     const vec = lineEmbeddings[idx];
     if (vec) {
-      const vecHits = await searchProductsByEmbedding(pool, vec, 1, 0.68);
+      const vecHits = await searchProductsByEmbedding(pool, vec, 1, 0.8);
       if (vecHits[0]) {
         matchedProductId = vecHits[0].id;
         matchedName = vecHits[0].name;
@@ -1168,17 +1171,17 @@ app.post('/api/receipts/scan', async (c) => {
       }
     }
 
-    // 2. Fallback match via Postgres trigram similarity
+    // 2. Fast fallback match via Postgres trigram / keyword search
     if (!matchedProductId) {
       const trgm = await pool.query(
         `SELECT id, name, similarity(name, $1) AS sim
          FROM products
-         WHERE name ILIKE '%' || $2 || '%' OR name % $1
+         WHERE name % $1
          ORDER BY sim DESC
          LIMIT 1`,
-        [line.rawText, line.rawText.split(/\s+/)[0] ?? line.rawText]
+        [line.rawText]
       );
-      if (trgm.rows[0] && Number(trgm.rows[0].sim) > 0.22) {
+      if (trgm.rows[0] && Number(trgm.rows[0].sim) > 0.4) {
         matchedProductId = trgm.rows[0].id as string;
         matchedName = trgm.rows[0].name as string;
         confidence = Number(trgm.rows[0].sim);
@@ -1209,58 +1212,85 @@ app.post('/api/receipts/scan', async (c) => {
       }
     }
 
+    const unitPrice = Number((line.paidPrice / quantity).toFixed(2));
     let bestKnownPrice: number | undefined;
     let bestKnownStore: string | undefined;
+    let lineSavings = 0;
+    let offerToQueue: { id: string; productId: string; unitPrice: number } | null = null;
 
     if (matchedProductId) {
-      const unitPrice = Number((line.paidPrice / quantity).toFixed(2));
       const priceIssue = await checkPricePlausibilityAgainstMedian(pool, matchedProductId, unitPrice);
-      if (priceIssue) {
-        continue;
-      }
+      if (!priceIssue) {
+        const bestRes = await pool.query(
+          `SELECT (po.price + po.shipping_cost) AS total, s.chain
+           FROM price_offers po
+           JOIN stores s ON s.id = po.store_id
+           WHERE po.product_id = $1
+             AND LOWER(s.chain) <> LOWER($2)
+             AND (po.price + po.shipping_cost) >= 0.09
+           ORDER BY total ASC
+           LIMIT 1`,
+          [matchedProductId, storeName]
+        );
+        if (bestRes.rows[0]) {
+          const candidateUnit = Number(bestRes.rows[0].total);
+          if (candidateUnit < unitPrice - 0.02) {
+            bestKnownPrice = Number(candidateUnit.toFixed(2));
+            bestKnownStore = String(bestRes.rows[0].chain);
+            lineSavings = Number(((unitPrice - bestKnownPrice) * quantity).toFixed(2));
+          }
+        }
 
-      const bestRes = await pool.query(
-        `SELECT (po.price + po.shipping_cost) AS total, s.chain
-         FROM price_offers po
-         JOIN stores s ON s.id = po.store_id
-         WHERE po.product_id = $1
-         ORDER BY total ASC
-         LIMIT 1`,
-        [matchedProductId]
-      );
-      if (bestRes.rows[0]) {
-        bestKnownPrice = Number(bestRes.rows[0].total);
-        bestKnownStore = String(bestRes.rows[0].chain);
-        potentialSavings += Math.max(0, line.paidPrice - bestKnownPrice);
+        offerToQueue = {
+          id: `offer-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          productId: matchedProductId,
+          unitPrice,
+        };
       }
-
-      pendingOffers.push({
-        id: `offer-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        productId: matchedProductId,
-        unitPrice,
-      });
-      storedOfferCount += 1;
     }
 
-    const lineId = `line-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    matchedLines.push({
-      id: lineId,
-      rawReceiptText: line.rawText,
-      matchedProductId,
-      matchedName,
-      paidPrice: line.paidPrice,
-      bestKnownPrice,
-      bestKnownStore,
-    });
+    const lineId = `line-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+    return {
+      matchedLine: {
+        id: lineId,
+        rawReceiptText: line.rawText,
+        matchedProductId,
+        matchedName,
+        quantity,
+        unitPrice,
+        paidPrice: line.paidPrice,
+        bestKnownPrice,
+        bestKnownStore,
+      },
+      pendingItem: {
+        id: lineId,
+        rawText: line.rawText,
+        matchedProductId: matchedProductId ?? null,
+        paidPrice: line.paidPrice,
+        quantity,
+        confidence,
+      },
+      offerToQueue,
+      lineSavings,
+    };
+  };
 
-    pendingReceiptItems.push({
-      id: lineId,
-      rawText: line.rawText,
-      matchedProductId: matchedProductId ?? null,
-      paidPrice: line.paidPrice,
-      quantity,
-      confidence,
-    });
+  const chunkSize = 8;
+  for (let start = 0; start < cleanItems.length; start += chunkSize) {
+    const chunkIndices = Array.from(
+      { length: Math.min(chunkSize, cleanItems.length - start) },
+      (_, k) => start + k
+    );
+    const resolvedChunk = await Promise.all(chunkIndices.map((idx) => resolveSingleLine(idx)));
+    for (const entry of resolvedChunk) {
+      matchedLines.push(entry.matchedLine);
+      pendingReceiptItems.push(entry.pendingItem);
+      potentialSavings += entry.lineSavings;
+      if (entry.offerToQueue) {
+        pendingOffers.push(entry.offerToQueue);
+        storedOfferCount += 1;
+      }
+    }
   }
 
   if (matchedLines.length === 0 || storedOfferCount === 0) {

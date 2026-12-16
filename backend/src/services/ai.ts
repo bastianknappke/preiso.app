@@ -3,6 +3,7 @@ import { config, getActiveAiProvider } from '../config.js';
 export interface ParsedReceiptLine {
   rawText: string;
   quantity: number;
+  unitPrice: number;
   paidPrice: number;
 }
 
@@ -47,7 +48,7 @@ function parseJsonSafe<T>(rawText: string): T | null {
  */
 export async function generateGeminiJsonWithFallback(
   parts: GeminiPart[],
-  options: { temperature?: number; timeoutMs?: number } = {}
+  options: { temperature?: number; timeoutMs?: number; maxOutputTokens?: number } = {}
 ): Promise<{ rawText: string; model: string }> {
   const apiKey = config.geminiApiKey;
   if (!apiKey) {
@@ -61,6 +62,14 @@ export async function generateGeminiJsonWithFallback(
 
   for (const model of GEMINI_OCR_MODELS) {
     try {
+      const generationConfig: Record<string, unknown> = {
+        responseMimeType: 'application/json',
+        temperature,
+      };
+      if (options.maxOutputTokens) {
+        generationConfig.maxOutputTokens = options.maxOutputTokens;
+      }
+
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
@@ -69,10 +78,7 @@ export async function generateGeminiJsonWithFallback(
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ role: 'user', parts }],
-            generationConfig: {
-              responseMimeType: 'application/json',
-              temperature,
-            },
+            generationConfig,
           }),
         }
       );
@@ -172,33 +178,40 @@ export async function parseReceiptImage(
     throw new Error('Kein KI-API-Key (GEMINI_API_KEY oder OPENAI_API_KEY) konfiguriert.');
   }
 
-  const instruction = `Du prüfst und liest deutsche Einzelhandels-Kassenbons (Supermarkt, Drogerie, Baumarkt, Elektronik) aus.
-SICHERHEITS- UND QUALITÄTSREGELN (SEHR WICHTIG):
-1. Setze "isValidReceipt": false und gib eine kurze deutsche "rejectionReason" zurück, wenn das Bild KEIN echter, lesbarer Kassenbon ist (z.B. Selfie, Landschaft, Meme, Screenshot einer App, handschriftlicher Zettel, Banküberweisung, komplett unscharf oder unzulässige Inhalte).
-2. Setze "containsSensitivePersonalData": true, wenn prominent eine Bankkarte, Kreditkartennummer, Ausweis, IBAN oder ein privater vollständiger Name/Adresse abgebildet ist.
-3. Erfinde NIEMALS Artikel. Ignoriere Summen, MwSt., Pfand/Leergut, Rabattzeilen, Payback, Zahlungsarten (EC/Bar) und Kassen-Metadaten als Artikel.
+  const instruction = `Du liest deutsche Einzelhandels-Kassenbons (Supermarkt, Discounter, Drogerie, Baumarkt, Elektronik) präzise aus – sowohl fotografierte Papierbons als auch digitale eBons / Screenshots aus Händler-Apps (z.B. Lidl Plus, REWE eBon, EDEKA App, Kaufland Card, Aldi, dm eBon).
 
-Gib ausschließlich valides JSON mit folgender Struktur zurück:
+SICHERHEITS- & QUALITÄTSREGELN:
+1. Setze "isValidReceipt": false mit kurzer deutscher "rejectionReason", wenn das Bild KEIN Kassenbon und KEIN digitaler Händler-eBon ist (z.B. Selfie, Landschaft, Chat-Screenshot, Banking-Überweisung, Spiel oder komplett unleserlich). Digitale eBons aus Markt-Apps wie Lidl Plus sind ausdrücklich GÜLTIGE Kassenbons!
+2. Setze "containsSensitivePersonalData": true nur bei sichtbar abgebildeter voller Bankkarte/IBAN/Ausweis/unmaskierter 16-stelliger Kartennummer (normale Kassen-Metadaten wie TSE-Daten, „Kreditkarte“ oder „XXXX 08“ am Bon-Ende sind völlig harmlos).
+3. Erfinde NIEMALS Artikel. Ignoriere Pfand/Leergut („Pfand 0,25 M“), Zwischensummen, „zu zahlen“, „Kreditkarte“, „MWST/Steuer“, Bonus-Punkte, Coupon-Listen am Ende und technische TSE-Daten.
+4. MENGEN, STÜCKPREISE & RABATTE (SEHR WICHTIG!):
+   - Wenn eine Menge angegeben ist (z.B. „Burrata   1,89 x 2   3,78 A“, „Mozz.gerieb.  1,79 x 4   7,16 A“, „CocaCola Zero  1,69 x 18   30,42 B“):
+     Setze "quantity": 2 (bzw. 4 oder 18), "unitPrice": 1.89 (bzw. 1.79 / 1.69) und "paidPrice": 3.78 (bzw. 7.16 / 30.42). Entferne „1,89 x 2“ aus "rawText".
+   - Wenn direkt unter einem Artikel eine negative Rabattzeile steht (z.B. „Preisvorteil -1,00“, „Lidl Plus Rabatt -0,50“, „Aktionsrabatt -0,30“, „Preisvorteil -10,02“):
+     Ziehe diesen Rabatt DIREKT vom "paidPrice" des darüberstehenden Artikels ab und berechne "unitPrice" = neuer paidPrice / quantity! Beispiel: „CocaCola Zero 1,69 x 18 = 30,42“ minus „Preisvorteil -10,02“ ergibt paidPrice: 20.40, quantity: 18, unitPrice: 1.13.
+   - Ohne Rabatt und ohne Mehrfachmenge gilt quantity: 1 und unitPrice == paidPrice.
+
+Gib ausschließlich valides JSON zurück:
 {
   "isValidReceipt": true,
   "rejectionReason": null,
   "containsSensitivePersonalData": false,
-  "storeName": "Name des Marktes z.B. REWE, EDEKA, Lidl, Aldi, Kaufland, dm, OBI",
-  "postalCode": "5-stellige PLZ falls sichtbar oder null",
-  "dateLabel": "Datum/Uhrzeit als String falls sichtbar",
-  "totalPaid": 12.34,
+  "storeName": "Lidl",
+  "postalCode": "97453",
+  "dateLabel": "15.12.2026 17:36",
+  "totalPaid": 76.59,
   "items": [
-    { "rawText": "Exakter Artikeltext vom Bon", "quantity": 1, "paidPrice": 1.99 }
+    { "rawText": "Burrata", "quantity": 2, "unitPrice": 1.89, "paidPrice": 3.78 }
   ]
 }
-paidPrice ist der Gesamtpreis der Artikelzeile als Zahl zwischen 0.10 und 2500.00.`;
+paidPrice ist immer der tatsächlich bezahlte Zeilen-Gesamtpreis (nach direktem Artikelrabatt) als Zahl zwischen 0.05 und 2500.00.`;
 
   let rawJsonText = '';
 
   if (provider === 'gemini') {
     const result = await generateGeminiJsonWithFallback(
       [{ text: instruction }, { inlineData: { mimeType, data: imageBase64 } }],
-      { temperature: 0.1, timeoutMs: 14000 }
+      { temperature: 0.05, timeoutMs: 22000, maxOutputTokens: 4096 }
     );
     rawJsonText = result.rawText;
   } else {
@@ -236,7 +249,7 @@ paidPrice ist der Gesamtpreis der Artikelzeile als Zahl zwischen 0.10 und 2500.0
   }
 
   const parsed = parseJsonSafe<Partial<ParsedReceiptPayload>>(rawJsonText) ?? {};
-  const items = Array.isArray(parsed.items)
+  const items: ParsedReceiptLine[] = Array.isArray(parsed.items)
     ? parsed.items
         .filter((item) => {
           const price = Number(item?.paidPrice);
@@ -245,16 +258,34 @@ paidPrice ist der Gesamtpreis der Artikelzeile als Zahl zwischen 0.10 und 2500.0
             typeof item.rawText === 'string' &&
             item.rawText.trim().length >= 3 &&
             Number.isFinite(price) &&
-            price >= 0.1 &&
+            price >= 0.05 &&
             price <= 2500
           );
         })
         .slice(0, 80)
-        .map((item) => ({
-          rawText: String(item.rawText).trim().slice(0, 140),
-          quantity: Math.min(50, Math.max(1, Math.round(Number(item.quantity ?? 1)))),
-          paidPrice: Number(Number(item.paidPrice).toFixed(2)),
-        }))
+        .map((item) => {
+          const paidPrice = Number(Number(item.paidPrice).toFixed(2));
+          let quantity = Math.min(99, Math.max(1, Math.round(Number(item.quantity ?? 1) || 1)));
+          const rawUnit = Number((item as { unitPrice?: number }).unitPrice);
+          if (
+            quantity === 1 &&
+            Number.isFinite(rawUnit) &&
+            rawUnit >= 0.05 &&
+            rawUnit < paidPrice - 0.05
+          ) {
+            const inferred = Math.round(paidPrice / rawUnit);
+            if (inferred >= 2 && inferred <= 99 && Math.abs(inferred * rawUnit - paidPrice) <= 0.15) {
+              quantity = inferred;
+            }
+          }
+          const unitPrice = Number((paidPrice / quantity).toFixed(2));
+          return {
+            rawText: String(item.rawText).trim().slice(0, 140),
+            quantity,
+            unitPrice,
+            paidPrice,
+          };
+        })
     : [];
 
   return {

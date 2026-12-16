@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { Image } from 'expo-image';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -45,8 +46,23 @@ export default function ScanScreen() {
   const [receiptStore, setReceiptStore] = useState('EDEKA');
   const [aiConsent, setAiConsent] = useState(false);
   const [scanningReceipt, setScanningReceipt] = useState(false);
+  const [scanStage, setScanStage] = useState<'preparing' | 'uploading' | 'matching' | null>(null);
+  const [previewUri, setPreviewUri] = useState<string | null>(null);
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [lastReceipt, setLastReceipt] = useState<ScannedReceipt | null>(null);
+  const [uploadJustSucceeded, setUploadJustSucceeded] = useState(false);
+
+  const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const resultAnchorY = useRef(0);
+
+  const scrollToFeedback = () => {
+    setTimeout(() => {
+      scrollViewRef.current?.scrollTo({
+        y: Math.max(0, resultAnchorY.current - 12),
+        animated: true,
+      });
+    }, 80);
+  };
 
   const handleResolveEan = async (rawCode: string) => {
     const clean = rawCode.replace(/\D/g, '');
@@ -71,6 +87,8 @@ export default function ScanScreen() {
 
   const reportReceiptIssue = (title: string, message: string) => {
     setReceiptError(message);
+    setUploadJustSucceeded(false);
+    scrollToFeedback();
     if (Platform.OS !== 'web') {
       Alert.alert(title, message);
     }
@@ -82,12 +100,20 @@ export default function ScanScreen() {
     let base64 = asset.base64 ?? undefined;
     let mimeType = asset.mimeType ?? 'image/jpeg';
 
-    if (asset.uri) {
+    const rawStripped = base64 ? base64.replace(/^data:[^;]+;base64,/i, '') : '';
+    const isAlreadySharpAndCompact =
+      Boolean(rawStripped) &&
+      rawStripped.length <= 2_400_000 &&
+      (!asset.width || asset.width <= 1400);
+
+    // Keep narrow/digital receipts (like Lidl Plus eBons) razor sharp if already under 2.4 MB;
+    // only downscale & recompress large high-MP camera photos.
+    if (asset.uri && !isAlreadySharpAndCompact) {
       try {
         const actions: ImageManipulator.Action[] =
-          asset.width && asset.width > 1400 ? [{ resize: { width: 1400 } }] : [];
+          asset.width && asset.width > 1600 ? [{ resize: { width: 1600 } }] : [];
         const manipulated = await ImageManipulator.manipulateAsync(asset.uri, actions, {
-          compress: 0.72,
+          compress: 0.84,
           format: ImageManipulator.SaveFormat.JPEG,
           base64: true,
         });
@@ -118,6 +144,7 @@ export default function ScanScreen() {
   const handleReceiptCapture = async (source: 'camera' | 'library' | 'demo') => {
     if (scanningReceipt) return;
     setReceiptError(null);
+    setUploadJustSucceeded(false);
 
     let imageUri: string | undefined;
     let imageBase64: string | undefined;
@@ -138,14 +165,21 @@ export default function ScanScreen() {
         return;
       }
       const res = await ImagePicker.launchCameraAsync({
-        quality: 0.75,
+        quality: 0.85,
         base64: true,
         allowsEditing: false,
       });
       if (res.canceled || !res.assets[0]) return;
       imageUri = res.assets[0].uri;
+      setPreviewUri(res.assets[0].uri);
+      setScanningReceipt(true);
+      setScanStage('preparing');
+      scrollToFeedback();
+
       const prepared = await prepareReceiptPayload(res.assets[0]);
       if ('error' in prepared) {
+        setScanningReceipt(false);
+        setScanStage(null);
         reportReceiptIssue('Foto zu groß / unlesbar', prepared.error);
         return;
       }
@@ -160,20 +194,34 @@ export default function ScanScreen() {
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         base64: true,
-        quality: 0.75,
+        quality: 0.85,
       });
       if (res.canceled || !res.assets[0]) return;
       imageUri = res.assets[0].uri;
+      setPreviewUri(res.assets[0].uri);
+      setScanningReceipt(true);
+      setScanStage('preparing');
+      scrollToFeedback();
+
       const prepared = await prepareReceiptPayload(res.assets[0]);
       if ('error' in prepared) {
+        setScanningReceipt(false);
+        setScanStage(null);
         reportReceiptIssue('Foto zu groß / unlesbar', prepared.error);
         return;
       }
       imageBase64 = prepared.imageBase64;
       mimeType = prepared.mimeType;
+    } else {
+      setPreviewUri(null);
+      setScanningReceipt(true);
     }
 
-    setScanningReceipt(true);
+    setScanStage('uploading');
+    const stageTimer = setTimeout(() => {
+      setScanStage('matching');
+    }, 2400);
+
     try {
       const receipt = await ingestReceiptPhoto({
         storeName: receiptStore.trim() || 'EDEKA',
@@ -183,6 +231,8 @@ export default function ScanScreen() {
         mimeType,
       });
       setLastReceipt(receipt);
+      setUploadJustSucceeded(true);
+      scrollToFeedback();
     } catch (err) {
       const message =
         err instanceof Error
@@ -190,13 +240,16 @@ export default function ScanScreen() {
           : 'Bitte nur einen gültigen, gut lesbaren Kassenbon ohne sensible Personendaten hochladen.';
       reportReceiptIssue('Beleg nicht übernommen', message);
     } finally {
+      clearTimeout(stageTimer);
       setScanningReceipt(false);
+      setScanStage(null);
     }
   };
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={['top']}>
       <ScrollView
+        ref={scrollViewRef}
         contentContainerStyle={styles.scrollContent}
         style={styles.scroll}
         showsVerticalScrollIndicator={false}>
@@ -443,16 +496,93 @@ export default function ScanScreen() {
                 </Pressable>
               </View>
 
+              <View
+                onLayout={(e) => {
+                  resultAnchorY.current = e.nativeEvent.layout.y;
+                }}
+              />
+
               {scanningReceipt ? (
                 <View
                   style={[
-                    styles.loadingBox,
-                    { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+                    styles.progressCard,
+                    { backgroundColor: theme.backgroundSelected, borderColor: theme.primary },
                   ]}>
-                  <ActivityIndicator size="small" color={theme.primary} />
-                  <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
-                    KI liest Kassenbon & vergleicht Preise...
-                  </Text>
+                  <View style={styles.progressHeader}>
+                    <ActivityIndicator size="small" color={theme.primary} />
+                    <Text style={[styles.progressTitle, { color: theme.text }]}>
+                      Kassenbon wird analysiert...
+                    </Text>
+                  </View>
+
+                  <View style={styles.progressBody}>
+                    {previewUri ? (
+                      <Image
+                        source={{ uri: previewUri }}
+                        style={[styles.receiptThumb, { borderColor: theme.border }]}
+                        contentFit="cover"
+                      />
+                    ) : null}
+                    <View style={styles.progressSteps}>
+                      <View style={styles.stepRow}>
+                        <Ionicons
+                          name={scanStage === 'preparing' ? 'sync' : 'checkmark-circle'}
+                          size={16}
+                          color={theme.primary}
+                        />
+                        <Text style={[styles.stepText, { color: theme.text }]}>
+                          {scanStage === 'preparing'
+                            ? 'Foto wird optimiert...'
+                            : 'Foto vorbereitet & hochgeladen'}
+                        </Text>
+                      </View>
+                      <View style={styles.stepRow}>
+                        <Ionicons
+                          name={
+                            scanStage === 'matching'
+                              ? 'checkmark-circle'
+                              : scanStage === 'uploading'
+                                ? 'sync'
+                                : 'ellipse-outline'
+                          }
+                          size={16}
+                          color={
+                            scanStage === 'uploading' || scanStage === 'matching'
+                              ? theme.primary
+                              : theme.textSecondary
+                          }
+                        />
+                        <Text
+                          style={[
+                            styles.stepText,
+                            {
+                              color:
+                                scanStage === 'uploading' || scanStage === 'matching'
+                                  ? theme.text
+                                  : theme.textSecondary,
+                            },
+                          ]}>
+                          KI erkennt Artikel, Mengen &amp; Rabatte
+                        </Text>
+                      </View>
+                      <View style={styles.stepRow}>
+                        <Ionicons
+                          name={scanStage === 'matching' ? 'sync' : 'ellipse-outline'}
+                          size={16}
+                          color={scanStage === 'matching' ? theme.primary : theme.textSecondary}
+                        />
+                        <Text
+                          style={[
+                            styles.stepText,
+                            {
+                              color: scanStage === 'matching' ? theme.text : theme.textSecondary,
+                            },
+                          ]}>
+                          Markt- &amp; Online-Preise werden verglichen
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
                 </View>
               ) : null}
 
@@ -462,7 +592,7 @@ export default function ScanScreen() {
                     styles.loadingBox,
                     { backgroundColor: theme.backgroundElement, borderColor: theme.danger },
                   ]}>
-                  <Ionicons name="alert-circle" size={16} color={theme.danger} />
+                  <Ionicons name="alert-circle" size={18} color={theme.danger} />
                   <Text style={[styles.loadingText, { color: theme.danger }]}>{receiptError}</Text>
                 </View>
               ) : null}
@@ -484,45 +614,119 @@ export default function ScanScreen() {
               <View
                 style={[
                   styles.card,
-                  { backgroundColor: theme.backgroundSelected, borderColor: theme.primary },
+                  { backgroundColor: theme.backgroundElement, borderColor: theme.primary },
                 ]}>
-                <View style={styles.receiptResultHeader}>
-                  <View>
-                    <Text style={[styles.cardTitle, { color: theme.text }]}>
-                      {lastReceipt.storeName} · {formatEuro(lastReceipt.totalPaid)}
-                    </Text>
-                    <Text style={[styles.sampleLabel, { color: theme.textSecondary }]}>
-                      {lastReceipt.branchLabel} · {lastReceipt.items.length} Artikel in Datenbank übernommen
-                    </Text>
+                {uploadJustSucceeded ? (
+                  <View
+                    style={[
+                      styles.successBanner,
+                      { backgroundColor: theme.backgroundSelected, borderColor: theme.primary },
+                    ]}>
+                    <Ionicons name="checkmark-circle" size={22} color={theme.primary} />
+                    <View style={styles.successBannerText}>
+                      <Text style={[styles.successTitle, { color: theme.primary }]}>
+                        Kassenbon erfolgreich hochgeladen &amp; analysiert!
+                      </Text>
+                      <Text style={[styles.successSub, { color: theme.textSecondary }]}>
+                        Alle erkannten Stückpreise sind jetzt gespeichert und in „Bons &amp; Alarme“ abrufbar.
+                      </Text>
+                    </View>
                   </View>
-                  <Text style={[styles.savingsValue, { color: theme.primary }]}>
-                    Sparpotenzial {formatEuro(lastReceipt.potentialSavings)}
+                ) : null}
+
+                <View style={styles.receiptResultHeader}>
+                  <View style={styles.receiptKpiRow}>
+                    <View style={[styles.kpiBox, { backgroundColor: theme.background }]}>
+                      <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Markt</Text>
+                      <Text style={[styles.kpiVal, { color: theme.text }]} numberOfLines={1}>
+                        {lastReceipt.storeName}
+                      </Text>
+                    </View>
+                    <View style={[styles.kpiBox, { backgroundColor: theme.background }]}>
+                      <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>
+                        Positionen
+                      </Text>
+                      <Text style={[styles.kpiVal, { color: theme.text }]}>
+                        {lastReceipt.items.length} (
+                        {lastReceipt.items.reduce((sum, i) => sum + (i.quantity ?? 1), 0)} Stk)
+                      </Text>
+                    </View>
+                    <View style={[styles.kpiBox, { backgroundColor: theme.background }]}>
+                      <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Summe</Text>
+                      <Text style={[styles.kpiVal, { color: theme.text }]}>
+                        {formatEuro(lastReceipt.totalPaid)}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.sampleLabel, { color: theme.textSecondary }]}>
+                    {lastReceipt.branchLabel} · {lastReceipt.dateLabel}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.savingsValue,
+                      {
+                        color:
+                          lastReceipt.potentialSavings > 0 ? theme.primary : theme.textSecondary,
+                      },
+                    ]}>
+                    {lastReceipt.potentialSavings > 0
+                      ? `Sparpotenzial bei anderen Märkten: ${formatEuro(lastReceipt.potentialSavings)}`
+                      : 'Top eingekauft – kein günstigeres Angebot bei anderen Märkten bekannt'}
                   </Text>
                 </View>
 
-                {lastReceipt.items.map((line) => (
-                  <View
-                    key={line.id}
-                    style={[styles.receiptLine, { borderTopColor: theme.border }]}>
-                    <View style={styles.receiptLineInfo}>
-                      <Text style={[styles.lineName, { color: theme.text }]}>
-                        {line.matchedName}
-                      </Text>
-                      {line.bestKnownPrice !== undefined && line.bestKnownPrice < line.paidPrice ? (
-                        <Text style={[styles.lineHint, { color: theme.primary }]}>
-                          Günstiger: {formatEuro(line.bestKnownPrice)} bei {line.bestKnownStore}
+                {lastReceipt.items.map((line) => {
+                  const qty = line.quantity && line.quantity > 1 ? line.quantity : 1;
+                  const unitPrice = line.unitPrice ?? Number((line.paidPrice / qty).toFixed(2));
+                  const hasCheaperOtherStore =
+                    line.bestKnownPrice !== undefined &&
+                    line.bestKnownPrice < unitPrice - 0.02 &&
+                    Boolean(line.bestKnownStore);
+                  return (
+                    <View
+                      key={line.id}
+                      style={[styles.receiptLine, { borderTopColor: theme.border }]}>
+                      <View style={styles.receiptLineInfo}>
+                        <Text style={[styles.lineName, { color: theme.text }]}>
+                          {qty > 1 ? `${qty}× ${line.matchedName}` : line.matchedName}
                         </Text>
-                      ) : (
-                        <Text style={[styles.lineHint, { color: theme.textSecondary }]}>
-                          Top-Preis für diese Region
+                        {hasCheaperOtherStore ? (
+                          <Text style={[styles.lineHint, { color: theme.primary }]}>
+                            {qty > 1 ? `je ${formatEuro(unitPrice)} · ` : ''}
+                            Günstiger: je {formatEuro(line.bestKnownPrice!)} bei {line.bestKnownStore}
+                          </Text>
+                        ) : (
+                          <Text style={[styles.lineHint, { color: theme.textSecondary }]}>
+                            {qty > 1
+                              ? `je ${formatEuro(unitPrice)} · Top-Preis für diese Region`
+                              : 'Top-Preis für diese Region'}
+                          </Text>
+                        )}
+                      </View>
+                      <View style={styles.linePriceCol}>
+                        <Text style={[styles.linePrice, { color: theme.text }]}>
+                          {formatEuro(line.paidPrice)}
                         </Text>
-                      )}
+                        {qty > 1 ? (
+                          <Text style={[styles.lineUnitSub, { color: theme.textSecondary }]}>
+                            {qty} × {formatEuro(unitPrice)}
+                          </Text>
+                        ) : null}
+                      </View>
                     </View>
-                    <Text style={[styles.linePrice, { color: theme.text }]}>
-                      {formatEuro(line.paidPrice)}
+                  );
+                })}
+
+                <View style={styles.resultActionsRow}>
+                  <Pressable
+                    onPress={() => router.push('/alarme')}
+                    style={[styles.secondaryBtn, styles.flexBtn, { backgroundColor: theme.backgroundSelected }]}>
+                    <Ionicons name="receipt-outline" size={16} color={theme.primary} />
+                    <Text style={[styles.secondaryBtnText, { color: theme.primary }]}>
+                      In „Bons &amp; Alarme“ ansehen
                     </Text>
-                  </View>
-                ))}
+                  </Pressable>
+                </View>
               </View>
             ) : null}
           </View>
@@ -756,8 +960,100 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
+  linePriceCol: {
+    alignItems: 'flex-end',
+    flexShrink: 0,
+  },
   linePrice: {
     fontSize: 14,
     fontWeight: '800',
+  },
+  lineUnitSub: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  progressCard: {
+    borderRadius: 14,
+    borderWidth: 1.5,
+    padding: 12,
+    gap: 10,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  progressTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  progressBody: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  receiptThumb: {
+    width: 48,
+    height: 68,
+    borderRadius: 8,
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  progressSteps: {
+    flex: 1,
+    gap: 6,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  stepText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  successBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 11,
+  },
+  successBannerText: {
+    flex: 1,
+    gap: 2,
+  },
+  successTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  successSub: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  receiptKpiRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  kpiBox: {
+    flex: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 2,
+  },
+  kpiLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  kpiVal: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  resultActionsRow: {
+    flexDirection: 'row',
+    marginTop: 6,
   },
 });
