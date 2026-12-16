@@ -2,6 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/assets/node_modules/(.*)",
+      "destination": "/assets/vendor_modules/$1"
+    },
+    {
       "source": "/((?!_expo/|assets/|manifest\\.webmanifest|apple-touch-icon\\.png|icon-512\\.png|favicon\\.ico).*)",
       "destination": "/index.html"
     }
