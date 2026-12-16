@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useRef } from 'react';
+import { type ComponentRef, useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -53,7 +53,7 @@ export function LocationSheetModal({
 }: LocationSheetModalProps) {
   const theme = useTheme();
   const radiusOptions = isPro ? PRO_RADIUS_OPTIONS : STANDARD_RADIUS_OPTIONS;
-  const plzInputRef = useRef<TextInput>(null);
+  const plzInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
     if (feedback?.type === 'error') {
