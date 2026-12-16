@@ -75,6 +75,10 @@ export default function DiscoverScreen() {
   const [remoteMatches, setRemoteMatches] = useState<typeof products>([]);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showLocationSheet, setShowLocationSheet] = useState(false);
+  const [locationFeedback, setLocationFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -206,24 +210,32 @@ export default function DiscoverScreen() {
 
   const handleLocateMe = async () => {
     setLocating(true);
+    setLocationFeedback(null);
     try {
       let coords: { lat: number; lng: number } | undefined;
 
-      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.geolocation) {
+      if (Platform.OS === 'web') {
+        if (typeof navigator === 'undefined' || !navigator.geolocation) {
+          setLocationFeedback({
+            type: 'error',
+            text: 'Dieser Browser unterstützt keine GPS-/WLAN-Ortung. Bitte PLZ direkt eingeben.',
+          });
+          return;
+        }
         coords = await new Promise<{ lat: number; lng: number }>((resolve, reject) => {
           navigator.geolocation.getCurrentPosition(
             (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
             reject,
-            { enableHighAccuracy: false, timeout: 7000 }
+            { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 }
           );
         });
       } else {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status !== 'granted') {
-          Alert.alert(
-            'Standort nicht freigegeben',
-            'Du kannst deine Postleitzahl auch direkt eingeben.'
-          );
+          setLocationFeedback({
+            type: 'error',
+            text: 'Standortfreigabe nicht erteilt. Bitte PLZ oben direkt eingeben.',
+          });
           return;
         }
         const pos = await Location.getCurrentPositionAsync({
@@ -235,15 +247,33 @@ export default function DiscoverScreen() {
       const detected = await fetchAutoDetectedLocation(coords);
       if (detected?.postalCode) {
         setPostalCode(detected.postalCode);
+        setLocationFeedback({
+          type: 'success',
+          text: `Standort erkannt: ${detected.postalCode} ${detected.city}`,
+        });
       } else {
-        Alert.alert('Standort erkannt', 'Postleitzahl konnte nicht eindeutig ermittelt werden.');
+        setLocationFeedback({
+          type: 'error',
+          text: 'Koordinaten konnten keiner deutschen PLZ zugeordnet werden. Bitte PLZ eintippen.',
+        });
       }
-    } catch {
-      const ipFallback = await fetchAutoDetectedLocation();
-      if (ipFallback?.postalCode) {
-        setPostalCode(ipFallback.postalCode);
-      } else if (Platform.OS !== 'web') {
-        Alert.alert('Hinweis', 'Standort konnte gerade nicht automatisch ermittelt werden.');
+    } catch (err) {
+      const geoErr = err as { code?: number } | undefined;
+      if (geoErr?.code === 1) {
+        setLocationFeedback({
+          type: 'error',
+          text: 'Standort im Browser/Gerät blockiert. Bitte Freigabe erlauben oder PLZ direkt eintippen.',
+        });
+      } else if (geoErr?.code === 3) {
+        setLocationFeedback({
+          type: 'error',
+          text: 'Standortabfrage hat zu lange gedauert (Timeout). Bitte PLZ direkt eintippen.',
+        });
+      } else {
+        setLocationFeedback({
+          type: 'error',
+          text: 'Geräte-Standort gerade nicht verfügbar. Bitte PLZ (z. B. 97453) direkt eintippen.',
+        });
       }
     } finally {
       setLocating(false);
@@ -274,7 +304,10 @@ export default function DiscoverScreen() {
 
           <View style={styles.headerActions}>
             <Pressable
-              onPress={() => setShowLocationSheet(true)}
+              onPress={() => {
+                setLocationFeedback(null);
+                setShowLocationSheet(true);
+              }}
               accessibilityRole="button"
               accessibilityLabel="Standort und Suchradius ändern"
               style={({ pressed }) => [
@@ -627,7 +660,11 @@ export default function DiscoverScreen() {
         isPro={isPro}
         locating={locating}
         loadingLocation={loadingLocation}
-        onChangePostalCode={setPostalCode}
+        feedback={locationFeedback}
+        onChangePostalCode={(next) => {
+          setLocationFeedback(null);
+          setPostalCode(next);
+        }}
         onChangeRadius={setRadiusKm}
         onDetectGps={() => void handleLocateMe()}
         onOpenPro={() => router.push('/pro')}

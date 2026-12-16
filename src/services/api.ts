@@ -1,6 +1,15 @@
 import type { CouponDeal, ProductItem, ScannedReceipt } from '@/types/preiso';
 
-const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/$/, '');
+const RAW_API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/$/, '');
+const IS_LOCAL_HOST =
+  typeof window !== 'undefined' &&
+  (window.location?.hostname === 'localhost' || window.location?.hostname === '127.0.0.1');
+
+const API_BASE_URL =
+  !IS_LOCAL_HOST &&
+  (!RAW_API_URL || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(RAW_API_URL))
+    ? 'https://www.preiso.app'
+    : RAW_API_URL || 'https://www.preiso.app';
 
 export interface PostalLocationInfo {
   postalCode: string;
@@ -13,24 +22,68 @@ export function isBackendConfigured(): boolean {
   return Boolean(API_BASE_URL);
 }
 
+async function reverseGeocodeNominatim(coords: {
+  lat: number;
+  lng: number;
+}): Promise<PostalLocationInfo | null> {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?lat=${coords.lat}&lon=${coords.lng}&format=json&addressdetails=1&accept-language=de`,
+      { headers: { Accept: 'application/json' } }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      address?: {
+        postcode?: string;
+        country_code?: string;
+        city?: string;
+        town?: string;
+        village?: string;
+        municipality?: string;
+      };
+    };
+    const plz = (data.address?.postcode ?? '').replace(/\D/g, '').slice(0, 5);
+    if (plz.length !== 5 || (data.address?.country_code && data.address.country_code !== 'de')) {
+      return null;
+    }
+    const city =
+      data.address?.city ??
+      data.address?.town ??
+      data.address?.village ??
+      data.address?.municipality ??
+      `PLZ ${plz}`;
+    return { postalCode: plz, city, lat: coords.lat, lng: coords.lng };
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchAutoDetectedLocation(coords?: {
   lat: number;
   lng: number;
 }): Promise<PostalLocationInfo | null> {
-  if (!API_BASE_URL) return null;
-  try {
-    const url = new URL(`${API_BASE_URL}/api/location/auto`);
-    if (coords) {
-      url.searchParams.set('lat', String(coords.lat));
-      url.searchParams.set('lng', String(coords.lng));
+  if (API_BASE_URL) {
+    try {
+      const url = new URL(`${API_BASE_URL}/api/location/auto`);
+      if (coords) {
+        url.searchParams.set('lat', String(coords.lat));
+        url.searchParams.set('lng', String(coords.lng));
+      }
+      const res = await fetch(url.toString());
+      if (res.ok) {
+        const data = (await res.json()) as { location?: PostalLocationInfo | null };
+        if (data.location?.postalCode) {
+          return data.location;
+        }
+      }
+    } catch {
+      // Fall through to direct reverse geocoding when coordinates are present
     }
-    const res = await fetch(url.toString());
-    if (!res.ok) return null;
-    const data = (await res.json()) as { location?: PostalLocationInfo | null };
-    return data.location ?? null;
-  } catch {
-    return null;
   }
+  if (coords) {
+    return reverseGeocodeNominatim(coords);
+  }
+  return null;
 }
 
 export async function fetchBackendProductsWithLocation(params: {

@@ -193,9 +193,32 @@ export function PreisoProvider({ children }: { children: React.ReactNode }) {
         // Ignore storage read failure
       }
 
-      // Auto-detect current location on launch (Native GPS when granted, otherwise backend IP/Geo fallback)
+      // Auto-detect current location on launch (Native GPS when granted, Web GPS if already granted, otherwise backend IP/Geo fallback)
       let coords: { lat: number; lng: number } | undefined;
-      if (Platform.OS !== 'web') {
+      if (Platform.OS === 'web') {
+        try {
+          if (
+            typeof navigator !== 'undefined' &&
+            navigator.geolocation &&
+            navigator.permissions?.query
+          ) {
+            const perm = await navigator.permissions.query({
+              name: 'geolocation' as PermissionName,
+            });
+            if (perm.state === 'granted') {
+              coords = await new Promise<{ lat: number; lng: number }>((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(
+                  (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+                  reject,
+                  { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 }
+                );
+              });
+            }
+          }
+        } catch {
+          // Fall back to server IP geo detection
+        }
+      } else {
         try {
           let perm = await Location.getForegroundPermissionsAsync();
           if (perm.status === 'undetermined') {
@@ -326,6 +349,12 @@ export function PreisoProvider({ children }: { children: React.ReactNode }) {
       if (res) {
         if (res.location?.city) {
           setCityName(res.location.city);
+          if (hasManualLocationRef.current) {
+            void AsyncStorage.setItem(
+              LOCATION_STORAGE_KEY,
+              JSON.stringify({ postalCode: cleanPlz, cityName: res.location.city, manual: true })
+            ).catch(() => {});
+          }
         }
         setCategoryMeta({
           Alle: {

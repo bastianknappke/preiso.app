@@ -21,6 +21,7 @@ interface LocationSheetModalProps {
   isPro: boolean;
   locating: boolean;
   loadingLocation: boolean;
+  feedback?: { type: 'success' | 'error'; text: string } | null;
   onChangePostalCode: (plz: string) => void;
   onChangeRadius: (km: number) => void;
   onDetectGps: () => void;
@@ -40,6 +41,7 @@ export function LocationSheetModal({
   isPro,
   locating,
   loadingLocation,
+  feedback,
   onChangePostalCode,
   onChangeRadius,
   onDetectGps,
@@ -86,7 +88,7 @@ export function LocationSheetModal({
                   onChangeText={(txt) => onChangePostalCode(txt.replace(/\D/g, '').slice(0, 5))}
                   keyboardType="number-pad"
                   maxLength={5}
-                  placeholder="z. B. 80331"
+                  placeholder="z. B. 97453"
                   placeholderTextColor={theme.textTertiary}
                   style={[styles.plzInput, { color: theme.text }]}
                   accessibilityLabel="Postleitzahl eingeben"
@@ -94,8 +96,12 @@ export function LocationSheetModal({
               </View>
 
               <Pressable
+                disabled={locating}
                 onPress={onDetectGps}
-                style={[styles.gpsBtn, { backgroundColor: theme.backgroundSelected }]}>
+                style={[
+                  styles.gpsBtn,
+                  { backgroundColor: theme.backgroundSelected, opacity: locating ? 0.7 : 1 },
+                ]}>
                 {locating ? (
                   <ActivityIndicator size="small" color={theme.primary} />
                 ) : (
@@ -106,6 +112,30 @@ export function LocationSheetModal({
                 )}
               </Pressable>
             </View>
+
+            {feedback ? (
+              <View
+                style={[
+                  styles.feedbackRow,
+                  {
+                    backgroundColor:
+                      feedback.type === 'success' ? theme.backgroundSelected : theme.backgroundMuted,
+                  },
+                ]}>
+                <Ionicons
+                  name={feedback.type === 'success' ? 'checkmark-circle' : 'information-circle'}
+                  size={16}
+                  color={feedback.type === 'success' ? theme.primary : theme.warning}
+                />
+                <Text
+                  style={[
+                    styles.feedbackText,
+                    { color: feedback.type === 'success' ? theme.primary : theme.text },
+                  ]}>
+                  {feedback.text}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           <View style={styles.section}>
@@ -262,6 +292,20 @@ const styles = StyleSheet.create({
   gpsText: {
     fontSize: 13,
     fontWeight: '700',
+  },
+  feedbackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  feedbackText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 17,
   },
   proHintPill: {
     flexDirection: 'row',
