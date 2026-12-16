@@ -81,7 +81,6 @@ function FloatingDockTabBar({
             icon: 'ellipse-outline' as const,
             activeIcon: 'ellipse' as const,
           };
-          const isScan = route.name === 'scan';
           const showBadge = route.name === 'korb' && totalBasketItemsCount > 0;
 
           const onPress = () => {
@@ -112,29 +111,14 @@ function FloatingDockTabBar({
               onLongPress={onLongPress}
               style={({ pressed }) => [
                 styles.dockItem,
-                isFocused && !isScan
-                  ? { backgroundColor: theme.backgroundSelected }
-                  : null,
-                isScan
-                  ? {
-                      backgroundColor: isFocused ? theme.primary : theme.backgroundMuted,
-                    }
-                  : null,
+                isFocused ? { backgroundColor: theme.backgroundSelected } : null,
                 { opacity: pressed ? 0.78 : 1 },
               ]}>
               <View style={styles.iconWrap}>
                 <Ionicons
                   name={isFocused ? cfg.activeIcon : cfg.icon}
                   size={20}
-                  color={
-                    isScan
-                      ? isFocused
-                        ? theme.primaryText
-                        : theme.primary
-                      : isFocused
-                        ? theme.primary
-                        : theme.textSecondary
-                  }
+                  color={isFocused ? theme.primary : theme.textSecondary}
                 />
                 {showBadge ? (
                   <View style={[styles.badge, { backgroundColor: theme.primary }]}>
@@ -149,13 +133,7 @@ function FloatingDockTabBar({
                 style={[
                   styles.dockLabel,
                   {
-                    color: isScan
-                      ? isFocused
-                        ? theme.primaryText
-                        : theme.primary
-                      : isFocused
-                        ? theme.primary
-                        : theme.textSecondary,
+                    color: isFocused ? theme.primary : theme.textSecondary,
                   },
                 ]}>
                 {cfg.label}
@@ -177,6 +155,7 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         sceneStyle: {
+          flex: 1,
           backgroundColor: theme.background,
         },
       }}>
@@ -210,7 +189,7 @@ const styles = StyleSheet.create({
   dockItem: {
     flex: 1,
     minWidth: 0,
-    height: 50,
+    height: 54,
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
@@ -219,22 +198,24 @@ const styles = StyleSheet.create({
   },
   iconWrap: {
     position: 'relative',
+    width: 30,
+    height: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
   badge: {
     position: 'absolute',
-    top: -5,
-    right: -13,
-    minWidth: 17,
-    height: 17,
-    borderRadius: 9,
+    top: -4,
+    right: -6,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
     paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
   badgeText: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
@@ -242,5 +223,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: -0.1,
+    marginTop: 1,
   },
 });

@@ -1147,12 +1147,14 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   header: {
+    flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   title: {
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: '800',
-    letterSpacing: -0.6,
+    letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 13,
@@ -1602,12 +1604,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+    flexShrink: 0,
   },
   modeToggleBtn: {
     flexDirection: 'row',
