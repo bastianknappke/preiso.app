@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -21,10 +22,11 @@ interface LocationSheetModalProps {
   isPro: boolean;
   locating: boolean;
   loadingLocation: boolean;
-  feedback?: { type: 'success' | 'error'; text: string } | null;
+  feedback?: { type: 'success' | 'error'; text: string; offerIpFallback?: boolean } | null;
   onChangePostalCode: (plz: string) => void;
   onChangeRadius: (km: number) => void;
   onDetectGps: () => void;
+  onDetectIpFallback?: () => void;
   onOpenPro: () => void;
   onClose: () => void;
 }
@@ -45,11 +47,19 @@ export function LocationSheetModal({
   onChangePostalCode,
   onChangeRadius,
   onDetectGps,
+  onDetectIpFallback,
   onOpenPro,
   onClose,
 }: LocationSheetModalProps) {
   const theme = useTheme();
   const radiusOptions = isPro ? PRO_RADIUS_OPTIONS : STANDARD_RADIUS_OPTIONS;
+  const plzInputRef = useRef<TextInput>(null);
+
+  useEffect(() => {
+    if (feedback?.type === 'error') {
+      setTimeout(() => plzInputRef.current?.focus(), 60);
+    }
+  }, [feedback]);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -84,6 +94,7 @@ export function LocationSheetModal({
               <View style={[styles.inputWrap, { backgroundColor: theme.backgroundMuted }]}>
                 <Ionicons name="location-outline" size={18} color={theme.primary} />
                 <TextInput
+                  ref={plzInputRef}
                   value={postalCode}
                   onChangeText={(txt) => onChangePostalCode(txt.replace(/\D/g, '').slice(0, 5))}
                   keyboardType="number-pad"
@@ -127,13 +138,24 @@ export function LocationSheetModal({
                   size={16}
                   color={feedback.type === 'success' ? theme.primary : theme.warning}
                 />
-                <Text
-                  style={[
-                    styles.feedbackText,
-                    { color: feedback.type === 'success' ? theme.primary : theme.text },
-                  ]}>
-                  {feedback.text}
-                </Text>
+                <View style={styles.feedbackBody}>
+                  <Text
+                    style={[
+                      styles.feedbackText,
+                      { color: feedback.type === 'success' ? theme.primary : theme.text },
+                    ]}>
+                    {feedback.text}
+                  </Text>
+                  {feedback.offerIpFallback && onDetectIpFallback ? (
+                    <Pressable
+                      onPress={onDetectIpFallback}
+                      style={[styles.ipFallbackBtn, { backgroundColor: theme.backgroundElement }]}>
+                      <Text style={[styles.ipFallbackText, { color: theme.primary }]}>
+                        Trotzdem ungefähren IP-Standort testen
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
               </View>
             ) : null}
           </View>
@@ -295,17 +317,30 @@ const styles = StyleSheet.create({
   },
   feedbackRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 8,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 9,
   },
-  feedbackText: {
+  feedbackBody: {
     flex: 1,
+    gap: 6,
+  },
+  feedbackText: {
     fontSize: 12,
     fontWeight: '600',
     lineHeight: 17,
+  },
+  ipFallbackBtn: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  ipFallbackText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   proHintPill: {
     flexDirection: 'row',

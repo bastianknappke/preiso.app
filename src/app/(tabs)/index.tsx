@@ -78,6 +78,7 @@ export default function DiscoverScreen() {
   const [locationFeedback, setLocationFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
+    offerIpFallback?: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -226,7 +227,7 @@ export default function DiscoverScreen() {
           navigator.geolocation.getCurrentPosition(
             (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
             reject,
-            { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 }
+            { enableHighAccuracy: false, timeout: 4500, maximumAge: 300000 }
           );
         });
       } else {
@@ -262,17 +263,42 @@ export default function DiscoverScreen() {
       if (geoErr?.code === 1) {
         setLocationFeedback({
           type: 'error',
-          text: 'Standort im Browser/Gerät blockiert. Bitte Freigabe erlauben oder PLZ direkt eintippen.',
+          text: 'Standort im Browser blockiert. Bitte Freigabe erlauben oder PLZ direkt eintippen.',
+          offerIpFallback: true,
         });
       } else if (geoErr?.code === 3) {
         setLocationFeedback({
           type: 'error',
-          text: 'Standortabfrage hat zu lange gedauert (Timeout). Bitte PLZ direkt eintippen.',
+          text: 'Dieser Browser liefert gerade kein GPS/WLAN-Signal (in Safari/Chrome oder der App verfügbar). Bitte PLZ direkt eintippen.',
+          offerIpFallback: true,
         });
       } else {
         setLocationFeedback({
           type: 'error',
           text: 'Geräte-Standort gerade nicht verfügbar. Bitte PLZ (z. B. 97453) direkt eintippen.',
+          offerIpFallback: true,
+        });
+      }
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const handleIpLocationFallback = async () => {
+    setLocating(true);
+    setLocationFeedback(null);
+    try {
+      const ipDetected = await fetchAutoDetectedLocation();
+      if (ipDetected?.postalCode) {
+        setPostalCode(ipDetected.postalCode);
+        setLocationFeedback({
+          type: 'success',
+          text: `Ungefähr über Internet-IP erkannt: ${ipDetected.postalCode} ${ipDetected.city} (bei Bedarf oben anpassen).`,
+        });
+      } else {
+        setLocationFeedback({
+          type: 'error',
+          text: 'IP-Standort konnte gerade nicht ermittelt werden. Bitte PLZ direkt eintippen.',
         });
       }
     } finally {
@@ -667,6 +693,7 @@ export default function DiscoverScreen() {
         }}
         onChangeRadius={setRadiusKm}
         onDetectGps={() => void handleLocateMe()}
+        onDetectIpFallback={() => void handleIpLocationFallback()}
         onOpenPro={() => router.push('/pro')}
         onClose={() => setShowLocationSheet(false)}
       />
