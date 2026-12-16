@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { StorePicker } from '@/components/preiso/StorePicker';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePreiso } from '@/context/preiso-store';
 import { useTheme } from '@/hooks/use-theme';
@@ -43,7 +44,7 @@ export default function ScanScreen() {
   const [manualEan, setManualEan] = useState('');
   const [loadingEan, setLoadingEan] = useState(false);
 
-  const [receiptStore, setReceiptStore] = useState('EDEKA');
+  const [receiptStore, setReceiptStore] = useState('');
   const [aiConsent, setAiConsent] = useState(false);
   const [scanningReceipt, setScanningReceipt] = useState(false);
   const [scanStage, setScanStage] = useState<'preparing' | 'uploading' | 'matching' | null>(null);
@@ -232,7 +233,7 @@ export default function ScanScreen() {
 
     try {
       const receipt = await ingestReceiptPhoto({
-        storeName: receiptStore.trim() || 'EDEKA',
+        storeName: receiptStore.trim() || (source === 'demo' ? 'EDEKA' : ''),
         branchLabel: `PLZ ${postalCode} · Kassenbon-OCR`,
         imageUri,
         imageBase64,
@@ -430,15 +431,12 @@ export default function ScanScreen() {
               </Text>
 
               <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Markt (optional)</Text>
-              <TextInput
+              <StorePicker
                 value={receiptStore}
                 onChangeText={setReceiptStore}
-                placeholder="z. B. EDEKA, REWE, Lidl, Kaufland"
-                placeholderTextColor={theme.textSecondary}
-                style={[
-                  styles.input,
-                  { color: theme.text, backgroundColor: theme.background, borderColor: theme.border },
-                ]}
+                placeholder="Automatisch vom Bon oder Markt wählen..."
+                allowAutoOption
+                accessibilityLabel="Markt für Kassenbon wählen oder eingeben"
               />
 
               <Pressable

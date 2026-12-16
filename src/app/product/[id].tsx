@@ -15,6 +15,7 @@ import {
 
 import { OfferBadge } from '@/components/preiso/OfferBadge';
 import { ScreenHeader } from '@/components/preiso/ScreenHeader';
+import { StorePicker } from '@/components/preiso/StorePicker';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePreiso } from '@/context/preiso-store';
 import { useTheme } from '@/hooks/use-theme';
@@ -293,15 +294,13 @@ export default function ProductDetailScreen() {
             Preis im Regal melden (Community)
           </Text>
           <View style={styles.formRow}>
-            <TextInput
+            <StorePicker
               value={reportStore}
               onChangeText={setReportStore}
-              placeholder="Markt (z. B. Aldi)"
-              placeholderTextColor={theme.textSecondary}
-              style={[
-                styles.input,
-                { color: theme.text, backgroundColor: theme.background, borderColor: theme.border },
-              ]}
+              placeholder="Markt (z. B. Lidl)"
+              compact
+              containerStyle={styles.storePickerInline}
+              accessibilityLabel="Markt für Preismeldung wählen oder eingeben"
             />
             <TextInput
               value={reportPrice}
@@ -524,6 +523,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 9,
     fontSize: 14,
+  },
+  storePickerInline: {
+    flex: 1,
+    minWidth: 130,
   },
   priceInput: {
     width: 82,
